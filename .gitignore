@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+duckdb/*.duckdb
+duckdb/*.wal
+data/ground_truth/manifest.yml
+.env
+
+# macOS
+._*
+.DS_Store
