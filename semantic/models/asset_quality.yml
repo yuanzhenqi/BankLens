@@ -66,13 +66,28 @@ dimensions:
     type: categorical
     values:
       - { value: branch, label: 网点, aliases: [网点, 线下] }
-      - { value: app, label: 手机银行, aliases: [APP, 手机银行, 线上] }
+      - { value: app, label: 手机银行, aliases: [APP, 手机银行] }
       - { value: third_party, label: 三方渠道, aliases: [三方, 联合, 助贷] }
+
+  - name: region
+    label: "地区"
+    synonyms: [地区, 区域, 省份, 地域]
+    source: { datasource: dws_loan_daily_snapshot, field: region }
+    type: categorical
+    values: []
 
   - name: stat_date
     label: "统计日期"
     synonyms: [日期, 业务日期, 快照日期]
     source: { datasource: dws_loan_daily_snapshot, field: stat_date }
+    type: time
+    grains: [day, week, month, quarter, year]
+    default_grain: month
+
+  - name: apply_date
+    label: "申请日期"
+    synonyms: [申请日期, 进件日期, 申请时间]
+    source: { datasource: dwd_loan_apply, field: apply_date }
     type: time
     grains: [day, week, month, quarter, year]
     default_grain: month
@@ -156,7 +171,7 @@ metrics:
       datasource: dwd_loan_apply
     format: percent
     precision: 4
-    valid_dimensions: [product_type, channel, stat_date]
+    valid_dimensions: [product_type, channel, apply_date]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
