@@ -27,3 +27,14 @@ def test_tables_are_empty_after_create(tmp_duckdb: Path):
         cnt = con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         assert cnt == 0
     con.close()
+
+
+def test_create_schema_is_idempotent(tmp_duckdb: Path):
+    """Calling create_schema twice must not raise (CREATE TABLE IF NOT EXISTS)."""
+    con = duckdb.connect(str(tmp_duckdb))
+    create_schema(con)
+    create_schema(con)  # second call should be no-op
+    # Still has exactly 12 tables, not 24
+    rows = con.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main'").fetchall()
+    assert len({r[0] for r in rows}) == len(ALL_TABLES)
+    con.close()

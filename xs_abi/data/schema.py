@@ -32,10 +32,10 @@ CREATE TABLE IF NOT EXISTS dim_customer (
 );
 
 CREATE TABLE IF NOT EXISTS dim_customer_tag (
-    cust_id VARCHAR,
-    tag_group VARCHAR,
-    tag_value VARCHAR,
-    effective_date DATE,
+    cust_id VARCHAR NOT NULL,
+    tag_group VARCHAR NOT NULL,
+    tag_value VARCHAR NOT NULL,
+    effective_date DATE NOT NULL,
     expire_date DATE
 );
 
@@ -49,65 +49,65 @@ CREATE TABLE IF NOT EXISTS dim_product (
 
 CREATE TABLE IF NOT EXISTS dwd_loan_apply (
     apply_id VARCHAR PRIMARY KEY,
-    cust_id VARCHAR,
-    apply_date DATE,
+    cust_id VARCHAR NOT NULL,
+    apply_date DATE NOT NULL,
     apply_amount DECIMAL(18,2),
-    product_type VARCHAR,
-    channel VARCHAR,
-    apply_status VARCHAR
+    product_type VARCHAR NOT NULL,
+    channel VARCHAR NOT NULL,
+    apply_status VARCHAR NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS dws_loan_daily_snapshot (
-    loan_id VARCHAR,
-    cust_id VARCHAR,
-    product_type VARCHAR,
-    channel VARCHAR,
+    loan_id VARCHAR NOT NULL,
+    cust_id VARCHAR NOT NULL,
+    product_type VARCHAR NOT NULL,
+    channel VARCHAR NOT NULL,
     region VARCHAR,
     loan_amount DECIMAL(18,2),
     principal_balance DECIMAL(18,2),
     overdue_days INTEGER,
-    loan_status VARCHAR,
-    stat_date DATE,
-    disbursement_date DATE,
+    loan_status VARCHAR NOT NULL,
+    stat_date DATE NOT NULL,
+    disbursement_date DATE NOT NULL,
     apr DECIMAL(6,4),
     term_months INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS dwd_repayment_record (
-    loan_id VARCHAR,
-    repayment_date DATE,
+    loan_id VARCHAR NOT NULL,
+    repayment_date DATE NOT NULL,
     amount DECIMAL(18,2),
     principal DECIMAL(18,2),
     interest DECIMAL(18,2),
     penalty DECIMAL(18,2),
-    period_no INTEGER,
+    period_no INTEGER NOT NULL,
     repayment_type VARCHAR
 );
 
 CREATE TABLE IF NOT EXISTS dwd_model_score (
-    apply_id VARCHAR,
-    cust_id VARCHAR,
-    model_name VARCHAR,
-    model_version VARCHAR,
+    apply_id VARCHAR NOT NULL,
+    cust_id VARCHAR NOT NULL,
+    model_name VARCHAR NOT NULL,
+    model_version VARCHAR NOT NULL,
     score DOUBLE,
     score_bin INTEGER,
-    score_date DATE
+    score_date DATE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS dwd_strategy_decision (
-    apply_id VARCHAR,
-    cust_id VARCHAR,
-    strategy_name VARCHAR,
+    apply_id VARCHAR NOT NULL,
+    cust_id VARCHAR NOT NULL,
+    strategy_name VARCHAR NOT NULL,
     strategy_version VARCHAR,
     rule_hit VARCHAR,
-    decision VARCHAR,
-    decision_date DATE
+    decision VARCHAR NOT NULL,
+    decision_date DATE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS dwd_feature_value (
-    cust_id VARCHAR,
-    apply_date DATE,
-    feature_name VARCHAR,
+    cust_id VARCHAR NOT NULL,
+    apply_date DATE NOT NULL,
+    feature_name VARCHAR NOT NULL,
     feature_value DOUBLE,
     feature_value_str VARCHAR,
     feature_bin INTEGER,
@@ -116,10 +116,10 @@ CREATE TABLE IF NOT EXISTS dwd_feature_value (
 
 CREATE TABLE IF NOT EXISTS dwd_collection_case (
     case_id VARCHAR PRIMARY KEY,
-    loan_id VARCHAR,
-    cust_id VARCHAR,
-    enter_date DATE,
-    enter_stage VARCHAR,
+    loan_id VARCHAR NOT NULL,
+    cust_id VARCHAR NOT NULL,
+    enter_date DATE NOT NULL,
+    enter_stage VARCHAR NOT NULL,
     enter_principal DECIMAL(18,2),
     exit_date DATE,
     exit_reason VARCHAR,
@@ -128,9 +128,9 @@ CREATE TABLE IF NOT EXISTS dwd_collection_case (
 
 CREATE TABLE IF NOT EXISTS dwd_collection_action (
     action_id VARCHAR PRIMARY KEY,
-    case_id VARCHAR,
-    action_date DATE,
-    action_type VARCHAR,
+    case_id VARCHAR NOT NULL,
+    action_date DATE NOT NULL,
+    action_type VARCHAR NOT NULL,
     contact_result VARCHAR,
     promise_date DATE,
     promise_amount DECIMAL(18,2),
@@ -138,9 +138,9 @@ CREATE TABLE IF NOT EXISTS dwd_collection_action (
 );
 
 CREATE TABLE IF NOT EXISTS dws_model_monitor_daily (
-    model_name VARCHAR,
-    model_version VARCHAR,
-    stat_date DATE,
+    model_name VARCHAR NOT NULL,
+    model_version VARCHAR NOT NULL,
+    stat_date DATE NOT NULL,
     psi DOUBLE,
     ks DOUBLE,
     auc DOUBLE,
