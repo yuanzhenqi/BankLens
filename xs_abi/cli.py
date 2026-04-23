@@ -1,0 +1,38 @@
+"""xs-abi CLI entrypoint."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+
+app = typer.Typer(help="XS_ABI 银行消金智能问数系统 CLI")
+schema_app = typer.Typer(help="语义层操作")
+data_app = typer.Typer(help="数据操作")
+app.add_typer(schema_app, name="schema")
+app.add_typer(data_app, name="data")
+
+
+@schema_app.command("lint")
+def schema_lint(
+    path: Path = typer.Option(
+        Path("semantic/models"),
+        help="语义层 YAML 目录或文件",
+    ),
+) -> None:
+    """校验语义层完整性与同义词唯一性."""
+    from xs_abi.semantic.loader import load_directory
+    from xs_abi.semantic.lint import lint
+
+    layer = load_directory(path)
+    errors = lint(layer)
+    if not errors:
+        typer.secho(f"OK: {len(layer.domains)} 域，{len(layer.all_metric_names())} metric，无 lint 错误", fg=typer.colors.GREEN)
+        raise typer.Exit(0)
+    for e in errors:
+        typer.secho(str(e), fg=typer.colors.RED)
+    typer.secho(f"共 {len(errors)} 条 lint 错误", fg=typer.colors.RED)
+    raise typer.Exit(1)
+
+
+if __name__ == "__main__":
+    app()

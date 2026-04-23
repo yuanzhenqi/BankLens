@@ -1,0 +1,107 @@
+"""Semantic layer lint rules."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from xs_abi.semantic.loader import SemanticLayer
+
+
+@dataclass
+class LintError:
+    code: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"[{self.code}] {self.message}"
+
+
+def lint(layer: SemanticLayer) -> list[LintError]:
+    errors: list[LintError] = []
+    errors.extend(_check_synonym_uniqueness(layer))
+    errors.extend(_check_metric_datasource_refs(layer))
+    errors.extend(_check_valid_dimensions_refs(layer))
+    errors.extend(_check_dimension_source_refs(layer))
+    return errors
+
+
+def _check_synonym_uniqueness(layer: SemanticLayer) -> list[LintError]:
+    owner: dict[str, str] = {}
+    out: list[LintError] = []
+    for d in layer.domains:
+        for m in d.metrics:
+            for syn in [m.name, m.label, *m.synonyms]:
+                key = syn.lower().strip()
+                if key in owner and owner[key] != m.name:
+                    out.append(LintError(
+                        "SYN001",
+                        f"同义词冲突：'{syn}' 同时属于 {owner[key]} 和 {m.name}",
+                    ))
+                else:
+                    owner[key] = m.name
+        for dim in d.dimensions:
+            for syn in [dim.name, dim.label, *dim.synonyms]:
+                key = syn.lower().strip()
+                if key in owner and owner[key] != dim.name:
+                    out.append(LintError(
+                        "SYN001",
+                        f"同义词冲突：'{syn}' 同时属于 {owner[key]} 和 {dim.name}",
+                    ))
+                else:
+                    owner[key] = dim.name
+    return out
+
+
+def _check_metric_datasource_refs(layer: SemanticLayer) -> list[LintError]:
+    out: list[LintError] = []
+    for d in layer.domains:
+        known = {ds.name for ds in d.datasources}
+        for m in d.metrics:
+            refs = []
+            if m.datasource:
+                refs.append(m.datasource)
+            if m.numerator:
+                refs.append(m.numerator.datasource)
+            if m.denominator:
+                refs.append(m.denominator.datasource)
+            for ref in refs:
+                if ref not in known:
+                    out.append(LintError(
+                        "REF001",
+                        f"metric {m.name} 引用了未知 datasource: {ref}",
+                    ))
+    return out
+
+
+def _check_valid_dimensions_refs(layer: SemanticLayer) -> list[LintError]:
+    out: list[LintError] = []
+    for d in layer.domains:
+        known = {dim.name for dim in d.dimensions}
+        for m in d.metrics:
+            for vd in m.valid_dimensions:
+                if vd not in known:
+                    out.append(LintError(
+                        "REF002",
+                        f"metric {m.name} valid_dimensions 引用了未知 dimension: {vd}",
+                    ))
+    return out
+
+
+def _check_dimension_source_refs(layer: SemanticLayer) -> list[LintError]:
+    out: list[LintError] = []
+    for d in layer.domains:
+        ds_fields: dict[str, set[str]] = {
+            ds.name: {f.name for f in ds.fields} for ds in d.datasources
+        }
+        for dim in d.dimensions:
+            ds = dim.source.datasource
+            if ds not in ds_fields:
+                out.append(LintError(
+                    "REF003",
+                    f"dimension {dim.name} 引用了未知 datasource: {ds}",
+                ))
+            elif dim.source.field not in ds_fields[ds]:
+                out.append(LintError(
+                    "REF004",
+                    f"dimension {dim.name} 字段 {dim.source.field} 不在 {ds} 中",
+                ))
+    return out
