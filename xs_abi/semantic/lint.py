@@ -17,11 +17,37 @@ class LintError:
 
 def lint(layer: SemanticLayer) -> list[LintError]:
     errors: list[LintError] = []
+    errors.extend(_check_name_uniqueness(layer))           # 新增，放最前
     errors.extend(_check_synonym_uniqueness(layer))
     errors.extend(_check_metric_datasource_refs(layer))
     errors.extend(_check_valid_dimensions_refs(layer))
     errors.extend(_check_dimension_source_refs(layer))
     return errors
+
+
+def _check_name_uniqueness(layer: SemanticLayer) -> list[LintError]:
+    """NAME001: metric 和 dimension 的 name 必须在整个 SemanticLayer 全局唯一."""
+    out: list[LintError] = []
+    seen_metrics: dict[str, str] = {}   # name -> domain
+    seen_dims: dict[str, str] = {}
+    for d in layer.domains:
+        for m in d.metrics:
+            if m.name in seen_metrics:
+                out.append(LintError(
+                    "NAME001",
+                    f"metric 名 '{m.name}' 重复（出现在 domain={seen_metrics[m.name]} 和 domain={d.domain}）",
+                ))
+            else:
+                seen_metrics[m.name] = d.domain
+        for dim in d.dimensions:
+            if dim.name in seen_dims:
+                out.append(LintError(
+                    "NAME001",
+                    f"dimension 名 '{dim.name}' 重复（出现在 domain={seen_dims[dim.name]} 和 domain={d.domain}）",
+                ))
+            else:
+                seen_dims[dim.name] = d.domain
+    return out
 
 
 def _check_synonym_uniqueness(layer: SemanticLayer) -> list[LintError]:
