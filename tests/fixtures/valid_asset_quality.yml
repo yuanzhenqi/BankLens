@@ -1,0 +1,44 @@
+domain: asset_quality
+owner: risk@bank.com
+version: 1.0.0
+description: 资产质量测试域
+entities:
+  - name: loan
+    primary_key: loan_id
+    description: 贷款账户
+datasources:
+  - name: dws_loan_daily_snapshot
+    type: duckdb
+    entity: loan
+    description: 贷款每日快照
+    fields:
+      - { name: loan_id, type: string }
+      - { name: overdue_days, type: int }
+      - { name: principal_balance, type: "decimal(18,2)" }
+      - { name: product_type, type: string }
+      - { name: stat_date, type: date }
+      - { name: loan_status, type: string }
+dimensions:
+  - name: product_type
+    label: 产品类型
+    synonyms: [产品, 贷款类型]
+    source: { datasource: dws_loan_daily_snapshot, field: product_type }
+    type: categorical
+    values:
+      - { value: CL, label: 消费贷, aliases: [消费贷, 现金贷] }
+metrics:
+  - name: overdue_rate_m3
+    label: M3+ 逾期率
+    synonyms: [M3逾期率, 90+逾期率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN overdue_days >= 90 THEN principal_balance ELSE 0 END)"
+      datasource: dws_loan_daily_snapshot
+    denominator:
+      sql: "SUM(principal_balance)"
+      datasource: dws_loan_daily_snapshot
+    format: percent
+    certified: true
+    version: "1.0"
+joins: []
+business_rules: []
