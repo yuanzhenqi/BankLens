@@ -39,5 +39,7 @@ def load_directory(path: Path) -> SemanticLayer:
     """加载单个 YAML 文件或整个目录下所有 .yml 文件."""
     if path.is_file():
         return SemanticLayer(domains=[_load_one(path)])
-    files = sorted(path.glob("*.yml")) + sorted(path.glob("*.yaml"))
+    # Exclude macOS resource fork files (._*) which are binary and match *.yml/*.yaml
+    files = sorted(f for f in path.glob("*.yml") if not f.name.startswith("._"))
+    files += sorted(f for f in path.glob("*.yaml") if not f.name.startswith("._"))
     return SemanticLayer(domains=[_load_one(f) for f in files])

@@ -69,3 +69,12 @@ def test_invalid_yaml_raises(tmp_path: Path):
     bad.write_text("domain: asset\nowner: x\nversion: 1.0\n")  # 缺 description 等必填
     with pytest.raises(ValidationError):
         load_directory(bad)
+
+
+def test_load_real_asset_quality():
+    from xs_abi.semantic.loader import load_directory
+    layer = load_directory(Path("semantic/models"))
+    names = layer.all_metric_names()
+    assert set(names) == {"overdue_rate_m3", "new_loan_amount", "principal_balance", "approval_rate"}
+    m3 = layer.get_metric("overdue_rate_m3")
+    assert "不良率" in [a.term for a in m3.ambiguity_flags]

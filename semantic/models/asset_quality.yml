@@ -1,0 +1,179 @@
+domain: asset_quality
+owner: risk_modeling@bank.com
+version: 1.0.0
+description: "零售消金资产质量域：逾期率、放款、在贷余额、通过率"
+
+entities:
+  - name: loan
+    primary_key: loan_id
+    description: "贷款账户"
+    synonyms: [贷款, 借据, 账户]
+  - name: apply
+    primary_key: apply_id
+    description: "贷款申请"
+    synonyms: [申请, 进件]
+
+datasources:
+  - name: dws_loan_daily_snapshot
+    type: duckdb
+    entity: loan
+    description: "贷款每日快照"
+    grain: loan_per_day
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: product_type, type: string, description: "产品代码" }
+      - { name: channel, type: string, description: "放款渠道" }
+      - { name: region, type: string }
+      - { name: loan_amount, type: "decimal(18,2)", description: "放款金额" }
+      - { name: principal_balance, type: "decimal(18,2)", description: "本金余额" }
+      - { name: overdue_days, type: int, description: "逾期天数" }
+      - { name: loan_status, type: string, description: "NORMAL/OVERDUE/CHARGED_OFF/CLOSED" }
+      - { name: stat_date, type: date }
+      - { name: disbursement_date, type: date }
+      - { name: apr, type: "decimal(6,4)" }
+      - { name: term_months, type: int }
+
+  - name: dwd_loan_apply
+    type: duckdb
+    entity: apply
+    description: "申请流水"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: apply_date, type: date }
+      - { name: apply_amount, type: "decimal(18,2)" }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: apply_status, type: string, description: "APPROVED/REJECTED/PENDING" }
+
+dimensions:
+  - name: product_type
+    label: "产品类型"
+    synonyms: [产品, 贷款类型, 业务品种]
+    source: { datasource: dws_loan_daily_snapshot, field: product_type }
+    type: categorical
+    values:
+      - { value: CC, label: 信用卡分期, aliases: [信用卡, 信用卡分期, 卡分期] }
+      - { value: CL, label: 消费贷, aliases: [消费贷, 现金贷, 现金分期, 小额消费贷] }
+      - { value: AUTO, label: 车贷, aliases: [汽车贷款, 购车贷, 车贷] }
+
+  - name: channel
+    label: "渠道"
+    synonyms: [渠道, 获客渠道, 放款渠道]
+    source: { datasource: dws_loan_daily_snapshot, field: channel }
+    type: categorical
+    values:
+      - { value: branch, label: 网点, aliases: [网点, 线下] }
+      - { value: app, label: 手机银行, aliases: [APP, 手机银行, 线上] }
+      - { value: third_party, label: 三方渠道, aliases: [三方, 联合, 助贷] }
+
+  - name: stat_date
+    label: "统计日期"
+    synonyms: [日期, 业务日期, 快照日期]
+    source: { datasource: dws_loan_daily_snapshot, field: stat_date }
+    type: time
+    grains: [day, week, month, quarter, year]
+    default_grain: month
+
+metrics:
+  - name: overdue_rate_m3
+    label: "M3+ 逾期率"
+    description: "逾期 90 天及以上本金余额占比"
+    synonyms: [M3逾期率, M3+逾期率, 90+逾期率, 90天以上逾期率]
+    ambiguity_flags:
+      - term: 不良率
+        reason: 零售/对公口径不同，零售通常指 M3+，监管五级分类中 M6+ 才是不良
+        clarify_with: "您指的是 M3+ 还是 M6+（监管不良）？"
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN overdue_days >= 90 THEN principal_balance ELSE 0 END)"
+      datasource: dws_loan_daily_snapshot
+    denominator:
+      sql: "SUM(principal_balance)"
+      datasource: dws_loan_daily_snapshot
+    format: percent
+    precision: 4
+    default_filters:
+      - "loan_status IN ('NORMAL', 'OVERDUE')"
+    valid_dimensions: [product_type, channel, region, stat_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "分母剔除已核销（loan_status = 'CHARGED_OFF'）余额"
+      - "M3+ 按快照日当日计算，不做跨日累计"
+
+  - name: new_loan_amount
+    label: "新增放款金额"
+    description: "当期新放款金额合计"
+    synonyms: [放款额, 新发放贷款, 放款金额, 新增放款]
+    type: simple
+    sql: "SUM(loan_amount)"
+    datasource: dws_loan_daily_snapshot
+    format: currency
+    precision: 2
+    default_filters:
+      - "stat_date = disbursement_date"
+    valid_dimensions: [product_type, channel, region, stat_date]
+    valid_grains: [day, month, quarter, year]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: principal_balance
+    label: "在贷余额"
+    description: "统计日在贷本金余额"
+    synonyms: [在贷余额, 本金余额, 贷款余额, 存量余额]
+    type: simple
+    sql: "SUM(principal_balance)"
+    datasource: dws_loan_daily_snapshot
+    format: currency
+    precision: 2
+    default_filters:
+      - "loan_status IN ('NORMAL', 'OVERDUE')"
+    valid_dimensions: [product_type, channel, region, stat_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: approval_rate
+    label: "审批通过率"
+    description: "通过申请数 / 总申请数"
+    synonyms: [通过率, 审批通过率, 过件率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN apply_status = 'APPROVED' THEN 1 ELSE 0 END)"
+      datasource: dwd_loan_apply
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwd_loan_apply
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, stat_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+joins:
+  - name: loan_to_apply
+    from: { datasource: dws_loan_daily_snapshot, field: cust_id }
+    to: { datasource: dwd_loan_apply, field: cust_id }
+    type: many_to_many
+    description: "通过 cust_id 间接关联"
+
+business_rules:
+  - id: rule_m3_definition
+    text: "零售消金场景下 M3+ 指逾期天数 ≥ 90 天；分母剔除核销余额"
+    applies_to: [overdue_rate_m3]
+  - id: rule_approval_rate_scope
+    text: "通过率统计排除 apply_status = 'PENDING' 的在途申请"
+    applies_to: [approval_rate]
