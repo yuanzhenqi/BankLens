@@ -99,3 +99,84 @@ def test_domain_full_structure():
     )
     assert d.domain == "asset_quality"
     assert len(d.entities) == 1
+
+
+def test_metric_simple_missing_sql_raises():
+    with pytest.raises(ValidationError):
+        Metric(
+            name="s", label="s", type="simple",
+            datasource="t",  # 缺 sql
+            format="number", certified=True, version="1.0",
+        )
+
+
+def test_metric_cohort_requires_sql_template():
+    with pytest.raises(ValidationError):
+        Metric(
+            name="c", label="c", type="cohort",
+            format="number", certified=True, version="1.0",
+        )
+
+
+def test_metric_stability_requires_sql_template():
+    with pytest.raises(ValidationError):
+        Metric(
+            name="p", label="p", type="stability",
+            format="number", certified=True, version="1.0",
+        )
+
+
+def test_metric_transition_requires_sql_template():
+    with pytest.raises(ValidationError):
+        Metric(
+            name="t", label="t", type="transition",
+            format="number", certified=True, version="1.0",
+        )
+
+
+def test_metric_simple_forbids_numerator():
+    with pytest.raises(ValidationError):
+        Metric(
+            name="s", label="s", type="simple",
+            sql="SUM(x)", datasource="t",
+            numerator=MetricExpr(sql="SUM(y)", datasource="t"),  # 不应该有
+            format="number", certified=True, version="1.0",
+        )
+
+
+def test_metric_ratio_forbids_sql():
+    with pytest.raises(ValidationError):
+        Metric(
+            name="r", label="r", type="ratio",
+            numerator=MetricExpr(sql="SUM(x)", datasource="t"),
+            denominator=MetricExpr(sql="SUM(y)", datasource="t"),
+            sql="SELECT 1",  # 不应该有
+            format="percent", certified=True, version="1.0",
+        )
+
+
+def test_metric_cohort_forbids_sql():
+    with pytest.raises(ValidationError):
+        Metric(
+            name="c2", label="c2", type="cohort",
+            sql_template="SELECT {{event_date}}",
+            sql="SELECT 1",  # 不应该有
+            format="number", certified=True, version="1.0",
+        )
+
+
+def test_join_populate_by_name_allows_from_kwarg():
+    """Join 应同时支持 from_=... 和 from=... 两种构造方式."""
+    from xs_abi.semantic.models import JoinEnd
+    j1 = Join(
+        name="j1",
+        from_=JoinEnd(datasource="a", field="x"),
+        to=JoinEnd(datasource="b", field="y"),
+        type="many_to_one",
+    )
+    # model_dump with by_alias should emit "from" key
+    dumped = j1.model_dump(by_alias=True)
+    assert "from" in dumped
+    # Round-trip should work
+    j2 = Join.model_validate(dumped)
+    assert j2.name == "j1"

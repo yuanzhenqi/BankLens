@@ -7,7 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field as PydField, model_validator
 
 
 class _Base(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        populate_by_name=True,
+    )
 
 
 class Entity(_Base):
@@ -101,12 +105,24 @@ class Metric(_Base):
         if self.type == "simple":
             if not self.sql or not self.datasource:
                 raise ValueError(f"metric {self.name}: simple 需要 sql + datasource")
+            if self.numerator or self.denominator or self.sql_template:
+                raise ValueError(
+                    f"metric {self.name}: simple 不应有 numerator/denominator/sql_template"
+                )
         elif self.type == "ratio":
             if not self.numerator or not self.denominator:
                 raise ValueError(f"metric {self.name}: ratio 需要 numerator + denominator")
+            if self.sql or self.datasource or self.sql_template:
+                raise ValueError(
+                    f"metric {self.name}: ratio 不应有 sql/datasource/sql_template"
+                )
         elif self.type in ("cohort", "stability", "transition"):
             if not self.sql_template:
                 raise ValueError(f"metric {self.name}: {self.type} 需要 sql_template")
+            if self.sql or self.datasource or self.numerator or self.denominator:
+                raise ValueError(
+                    f"metric {self.name}: {self.type} 不应有 sql/datasource/numerator/denominator"
+                )
         return self
 
 
