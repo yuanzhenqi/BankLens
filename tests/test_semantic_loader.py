@@ -34,6 +34,14 @@ def test_get_metric_by_name(fixtures_dir: Path):
     assert layer.get_metric("nonexistent") is None
 
 
+def test_get_dimension_by_name(fixtures_dir: Path):
+    layer = load_directory(fixtures_dir / "valid_asset_quality.yml")
+    dim = layer.get_dimension("product_type")
+    assert dim is not None
+    assert dim.label == "产品类型"
+    assert layer.get_dimension("nonexistent") is None
+
+
 def test_all_metric_names(fixtures_dir: Path):
     layer = load_directory(fixtures_dir / "valid_asset_quality.yml")
     assert layer.all_metric_names() == ["overdue_rate_m3"]
