@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from xs_abi.semantic.loader import SemanticLayer, load_directory
 
@@ -38,8 +39,25 @@ def test_all_metric_names(fixtures_dir: Path):
     assert layer.all_metric_names() == ["overdue_rate_m3"]
 
 
+def test_load_directory_aggregates_multiple_domains(tmp_path: Path, fixtures_dir: Path):
+    """Multiple YAML files should aggregate into a SemanticLayer with deterministic ordering."""
+    models_dir = tmp_path / "models"
+    models_dir.mkdir()
+    base = (fixtures_dir / "valid_asset_quality.yml").read_text()
+    (models_dir / "a_domain.yml").write_text(base)
+    # 第二个域：把 domain 名字改一下
+    second = base.replace("domain: asset_quality", "domain: asset_quality_v2")
+    (models_dir / "b_domain.yml").write_text(second)
+
+    layer = load_directory(models_dir)
+    assert len(layer.domains) == 2
+    # 按文件名排序：a_ 在 b_ 之前
+    assert layer.domains[0].domain == "asset_quality"
+    assert layer.domains[1].domain == "asset_quality_v2"
+
+
 def test_invalid_yaml_raises(tmp_path: Path):
     bad = tmp_path / "bad.yml"
     bad.write_text("domain: asset\nowner: x\nversion: 1.0\n")  # 缺 description 等必填
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         load_directory(bad)

@@ -29,16 +29,6 @@ class SemanticLayer(BaseModel):
     def all_metric_names(self) -> list[str]:
         return [m.name for d in self.domains for m in d.metrics]
 
-    def all_synonyms(self) -> dict[str, list[str]]:
-        """返回 {metric_or_dim_name: synonyms...}，供 lint 查全局唯一性."""
-        out: dict[str, list[str]] = {}
-        for d in self.domains:
-            for m in d.metrics:
-                out[m.name] = list(m.synonyms)
-            for dim in d.dimensions:
-                out[dim.name] = list(dim.synonyms)
-        return out
-
 
 def _load_one(path: Path) -> Domain:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
