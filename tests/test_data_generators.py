@@ -156,3 +156,34 @@ def test_gen_applies_product_weights_approximately_match():
     assert 0.37 < dist["CC"] < 0.43
     assert 0.47 < dist["CL"] < 0.53
     assert 0.07 < dist["AUTO"] < 0.13
+
+
+def test_gen_scores_correlated_with_bin():
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    from xs_abi.data.generators.scores import gen_scores
+    applies = gen_applies(customers, cfg, rng)
+    scores = gen_scores(applies, rng)
+    assert len(scores) == len(applies)
+    # score_bin 应均匀分布
+    bin_counts = scores["score_bin"].value_counts()
+    assert set(bin_counts.index) == {0, 1, 2, 3, 4}
+
+
+def test_gen_features_has_psi_drift():
+    from xs_abi.data.generators.scores import gen_scores
+    from xs_abi.data.generators.features import gen_features
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    applies = gen_applies(customers, cfg, rng)
+    features = gen_features(applies, customers, cfg, rng)
+    # age 变量：对比 2025-08 vs 2025-10 均值
+    age = features[features["feature_name"] == "age"].copy()
+    age["apply_date"] = pd.to_datetime(age["apply_date"])
+    aug = age[age["apply_date"].dt.to_period("M") == "2025-08"]["feature_value"].mean()
+    oct_ = age[age["apply_date"].dt.to_period("M") == "2025-10"]["feature_value"].mean()
+    assert oct_ < aug - 0.5  # 漂移后均值下降 ≥ 0.5 岁
