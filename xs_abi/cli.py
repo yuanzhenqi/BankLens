@@ -34,6 +34,18 @@ def schema_lint(
     raise typer.Exit(1)
 
 
+@data_app.command("manifest")
+def data_manifest(
+    db: Path = typer.Option(Path("duckdb/xs_abi.duckdb"), help="DuckDB 路径"),
+    output: Path = typer.Option(Path("data/ground_truth/manifest.yml"), help="Manifest 输出路径"),
+    seed: int = typer.Option(42, help="记录到 manifest 的 seed"),
+) -> None:
+    """从 DuckDB 提取已知指标值，生成 Ground Truth Manifest YAML."""
+    from xs_abi.data.manifest import generate_manifest
+    generate_manifest(db, output, seed)
+    typer.secho(f"✓ Manifest 已生成: {output}", fg=typer.colors.GREEN)
+
+
 @data_app.command("build")
 def data_build(
     config: Path = typer.Option(Path("semantic/config/seed.yml"), help="seed.yml 路径"),
