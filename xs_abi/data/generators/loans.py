@@ -5,8 +5,10 @@ Phase 1 简化（重要）：
 - MOB 0 hazard=0 → FPD 不建模（math.exp(0/s)=1 → base=0）. FPD 指标在 Phase 1
   必为 0，需在 manifest / verify 阶段标注此限制.
 - OVERDUE 客户按逾期阶段（M1/M2/M3）使用 cfg.collection_transition.recovery_rate
-  中的阶段利率决定催回. 与 dwd_collection_case 的案件级仿真保持一致.
+  中的阶段利率决定催回.
 - 催回时客户"补还当期本金"并生成一条 repayment_type='catchup' 记录. 本金单调递减.
+- 每月 OVERDUE 下的催回概率按当前 overdue_days 分档：M1(od=30)=70%, M2(od=60)=45%,
+  M3(od>=90)=18%. 未催回则 overdue_days += 30 推进阶段.
 - overdue_days 每月未催回时 +30，>=180 → CHARGED_OFF（principal 置 0）.
 - 贷款到期（mob > term_months）强制 CLOSED.
 - CLOSED/CHARGED_OFF 状态后继续发快照，principal=0. 查询时按 loan_status 过滤.
@@ -174,29 +176,24 @@ def gen_loans(
                         principal = 0.0
                         status = "CLOSED"
             elif status == "OVERDUE":
-                # M3 修正：先累积逾期天数，再按新阶段尝试催回.
-                # 语义：每月末 overdue_days += 30（一个月过去了），然后 collection 尝试催回.
-                # 这使 M1 阶段在首月末直接进入 M2 阶段的催回尝试（跳过 M1 rate），
-                # 从而更真实地反映分期征收效率（与 collection_transition.m2_to_m3=0.40 一致）.
-                overdue_days += 30
-                # 消费 RNG（保持 per-active-month 一次的消费顺序，与 NORMAL 态对称）
-                rec_roll = rng.random()
-                if overdue_days >= 180:
-                    # 超过 180 天强制核销，rng 已消费（保持 RNG 顺序一致性）
-                    status = "CHARGED_OFF"
-                    principal = 0.0
+                # Stage is based on CURRENT overdue_days (M1: od==30, M2: od==60, M3: od>=90)
+                recovery_rate = _recovery_rate_for_stage(overdue_days, recovery_rates)
+                if rng.random() < recovery_rate:
+                    # 催回：补还当期本金 + 清逾期天数
+                    actual_payment = min(installment, principal)
+                    principal = max(0.0, principal - actual_payment)
+                    overdue_days = 0
+                    status = "NORMAL" if principal > 1e-6 else "CLOSED"
+                    if principal < 1e-6:
+                        principal = 0.0
+                    payment_made = True
+                    payment_type = "catchup"
                 else:
-                    rec_rate = _recovery_rate_for_stage(overdue_days, recovery_rates)
-                    if rec_roll < rec_rate:
-                        # 催回：补还当期本金 + 清逾期天数（C3 fix: decrement principal）
-                        actual_payment = min(installment, principal)
-                        principal = max(0.0, principal - actual_payment)
-                        overdue_days = 0
-                        status = "NORMAL" if principal > 1e-6 else "CLOSED"
-                        if principal < 1e-6:
-                            principal = 0.0
-                        payment_made = True
-                        payment_type = "catchup"
+                    # 未催回：推进到下一阶段
+                    overdue_days += 30
+                    if overdue_days >= 180:
+                        status = "CHARGED_OFF"
+                        principal = 0.0
             # CLOSED / CHARGED_OFF：什么都不做，但仍发快照
 
             # C2 fix: repayment 先于 snapshot 落，确保最后一期不漏
