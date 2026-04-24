@@ -1,4 +1,7 @@
-"""模型监控日报生成器, 含 KS/AUC/PSI 时间序列 + model_v2 衰减注入.
+"""模型监控日报生成器.
+
+Phase 1: psi/ks/auc 用 rng.normal 合成，不消费 scores 参数.
+Phase 2 会从真实 scores 分布对比基期计算 PSI/KS，`scores` 参数为此预留接口.
 
 model_v1: 稳定 KS ≈ 0.32, PSI ≈ 0.05, AUC ≈ 0.72
 model_v2: 从 cfg.model_decay[0].start_date 起, KS 从 ks_start 线性下滑到 ks_end
@@ -18,6 +21,7 @@ from xs_abi.data.config import SeedConfig
 
 
 def gen_monitor(scores: pd.DataFrame, cfg: SeedConfig, rng: np.random.Generator) -> pd.DataFrame:
+    """生成每日模型监控指标。`scores` 参数 Phase 1 未使用，Phase 2 预留。"""
     rows: list[dict] = []
     decay = next((e for e in cfg.model_decay if e.model == "model_v2"), None)
     for d in pd.date_range(cfg.date_start, cfg.date_end, freq="D").date:

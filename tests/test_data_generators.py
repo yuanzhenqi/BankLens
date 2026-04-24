@@ -399,3 +399,64 @@ def test_gen_monitor_has_ks_decay_for_model_v2():
     after = m2[m2["stat_date"] >= pd.Timestamp("2026-03-31")]["ks"].mean()
     assert before > after
     assert before > 0.34 and after < 0.30
+
+
+def test_gen_collections_action_count_within_range():
+    """每个 case 的 action 数量应在 2-6 之间（integers(2, 7) 排他上界）."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    from xs_abi.data.generators.collections import gen_collections
+    cases_input = pd.DataFrame({
+        "loan_id": [f"L{i:08d}" for i in range(200)],
+        "cust_id": [f"C{i:07d}" for i in range(200)],
+        "enter_date": pd.date_range("2025-01-01", periods=200, freq="D").date,
+        "enter_stage": ["M1"] * 200,
+        "enter_principal": [10000.0] * 200,
+    })
+    _, actions = gen_collections(cases_input, cfg, rng)
+    counts = actions.groupby("case_id").size()
+    assert counts.min() >= 2 and counts.max() <= 6
+
+
+def test_gen_collections_exit_date_after_enter_date():
+    """所有 case 的 exit_date 必须严格晚于 enter_date."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    from xs_abi.data.generators.collections import gen_collections
+    cases_input = pd.DataFrame({
+        "loan_id": [f"L{i:08d}" for i in range(200)],
+        "cust_id": [f"C{i:07d}" for i in range(200)],
+        "enter_date": pd.date_range("2025-01-01", periods=200, freq="D").date,
+        "enter_stage": ["M1"] * 200,
+        "enter_principal": [10000.0] * 200,
+    })
+    cases, _ = gen_collections(cases_input, cfg, rng)
+    cases["exit_date"] = pd.to_datetime(cases["exit_date"])
+    cases["enter_date"] = pd.to_datetime(cases["enter_date"])
+    assert (cases["exit_date"] > cases["enter_date"]).all()
+
+
+def test_gen_collections_handles_empty_input():
+    """空输入应返回带正确列的空 DataFrame，不抛异常."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    from xs_abi.data.generators.collections import gen_collections
+    empty = pd.DataFrame(columns=["loan_id", "cust_id", "enter_date", "enter_stage", "enter_principal"])
+    cases, actions = gen_collections(empty, cfg, rng)
+    assert cases.empty and actions.empty
+    assert "case_id" in cases.columns and "exit_reason" in cases.columns
+    assert "action_id" in actions.columns and "action_type" in actions.columns
+
+
+def test_gen_monitor_model_v1_stable():
+    """model_v1 的 KS 均值应稳定在 0.32 附近（稳定性基线）."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    from xs_abi.data.generators.monitor import gen_monitor
+    scores = pd.DataFrame({"score_date": pd.date_range(cfg.date_start, cfg.date_end, freq="D").date})
+    monitor = gen_monitor(scores, cfg, rng)
+    m1 = monitor[monitor["model_name"] == "model_v1"]
+    assert 0.30 < m1["ks"].mean() < 0.34
+    # PSI 应非负且落在 [0, 0.1] 合理区间
+    assert m1["psi"].min() >= -0.05  # 允许极小概率负值但不大
+    assert m1["psi"].mean() < 0.1

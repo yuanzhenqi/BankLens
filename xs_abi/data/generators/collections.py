@@ -9,6 +9,11 @@ RNG 消费顺序（per case）：
   3. integers(2, 7) 决定动作数
   4. 每动作：integers(0, duration) + choice(action_type, p=...) + choice(contact_result, p=...) + integers(1,20) 催收员
 Do NOT reorder.
+
+Phase 1 简化（Task 16 manifest 需标注）：
+- escalated 案件的 exit_date 被赋值但案件语义上仍未结束（已进入下一 stage）.
+  消费方若要区分"真正结案 vs 进入下一阶段"应按 exit_reason 过滤.
+- recovered_amount = enter_principal（全额）或 0（完全没收回）. 无部分催回（partial settlement）.
 """
 from __future__ import annotations
 
@@ -25,8 +30,21 @@ from xs_abi.data.rules.collection import simulate_case_outcome
 def gen_collections(
     cases_input: pd.DataFrame, cfg: SeedConfig, rng: np.random.Generator,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    if cases_input.empty:
+        # 预声明 DDL schema 对齐的空 DataFrame
+        empty_cases = pd.DataFrame(columns=[
+            "case_id", "loan_id", "cust_id", "enter_date", "enter_stage",
+            "enter_principal", "exit_date", "exit_reason", "recovered_amount",
+        ])
+        empty_actions = pd.DataFrame(columns=[
+            "action_id", "case_id", "action_date", "action_type", "contact_result",
+            "promise_date", "promise_amount", "collector_id",
+        ])
+        return empty_cases, empty_actions
+
     cases: list[dict] = []
     actions: list[dict] = []
+    # ... 现有逻辑
     for i, row in cases_input.iterrows():
         case_id = f"CC{i:08d}"
         stage = row["enter_stage"]
