@@ -34,5 +34,18 @@ def schema_lint(
     raise typer.Exit(1)
 
 
+@data_app.command("build")
+def data_build(
+    config: Path = typer.Option(Path("semantic/config/seed.yml"), help="seed.yml 路径"),
+    output: Path = typer.Option(Path("duckdb/xs_abi.duckdb"), help="输出 DuckDB 文件"),
+    seed: int | None = typer.Option(None, help="随机种子（覆盖 config.seed）"),
+) -> None:
+    """执行 8 步造数流程，生成完整 DuckDB 文件."""
+    from xs_abi.data.build import build
+    typer.echo(f"开始造数: config={config} output={output}")
+    build(config, output, seed)
+    typer.secho(f"✓ 完成: {output}", fg=typer.colors.GREEN)
+
+
 if __name__ == "__main__":
     app()

@@ -1,0 +1,111 @@
+"""8 步造数编排入口：串联所有 generator，输出到 DuckDB 文件.
+
+流程（顺序要求）：
+  1. customers 维度
+  2. tags 标签（依赖 customers）
+  3. products 字典
+  4. applies 申请（依赖 customers, temporal 规则）
+  5. scores 打分（依赖 applies）
+  6. decisions 决策（依赖 applies + scores）
+  7. features 变量（依赖 applies + customers, drift 规则）
+  8. loans + repayment 贷款生命周期（依赖 applies + scores + customers, hazard 规则）
+  9. collections 催收（从 snapshot 抽 M1 入催事件）
+  10. monitor 日报（独立，仅依赖 cfg）
+
+RNG 消费顺序固定. 确定性：同一 seed + 同一 config 生成完全相同文件.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import duckdb
+import numpy as np
+import pandas as pd
+
+from xs_abi.data.config import load_config
+from xs_abi.data.generators.applies import gen_applies
+from xs_abi.data.generators.collections import gen_collections
+from xs_abi.data.generators.customers import gen_customers
+from xs_abi.data.generators.decisions import gen_decisions
+from xs_abi.data.generators.features import gen_features
+from xs_abi.data.generators.loans import gen_loans
+from xs_abi.data.generators.monitor import gen_monitor
+from xs_abi.data.generators.products import gen_products
+from xs_abi.data.generators.scores import gen_scores
+from xs_abi.data.generators.tags import gen_customer_tags
+from xs_abi.data.schema import create_schema
+
+
+_OVERDUE_M1_DAYS = 30  # 首次入催时 overdue_days 的值
+
+
+def build(config_path: Path, output_path: Path, seed: int | None = None) -> None:
+    cfg = load_config(config_path)
+    actual_seed = seed if seed is not None else cfg.seed
+    rng = np.random.default_rng(actual_seed)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if output_path.exists():
+        output_path.unlink()
+
+    con = duckdb.connect(str(output_path))
+    try:
+        create_schema(con)
+
+        # 1-3: 维度数据
+        customers = gen_customers(cfg, rng)
+        tags = gen_customer_tags(customers, cfg, rng)
+        products = gen_products(cfg)
+
+        # 4-7: 申请 + 模型 + 决策 + 变量
+        applies = gen_applies(customers, cfg, rng)
+        scores = gen_scores(applies, cfg, rng)  # 注意：cfg 签名（Task 12 fix）
+        decisions = gen_decisions(applies, scores, rng)
+        features = gen_features(applies, customers, cfg, rng)
+
+        # 8: 贷款生命周期
+        snapshot, repayment = gen_loans(applies, scores, customers, cfg, rng)
+
+        # 9: 从 snapshot 抽取 M1 入催事件作为 collections 输入
+        coll_input = (
+            snapshot[snapshot["overdue_days"] == _OVERDUE_M1_DAYS]
+            .drop_duplicates(subset=["loan_id"])
+            .rename(columns={
+                "stat_date": "enter_date",
+                "principal_balance": "enter_principal",
+            })
+            .assign(enter_stage="M1")
+            [["loan_id", "cust_id", "enter_date", "enter_stage", "enter_principal"]]
+            .reset_index(drop=True)
+        )
+        cases, actions = gen_collections(coll_input, cfg, rng)
+
+        # 10: 模型监控（独立于 scores 数据，仅用 cfg 注入 KS 衰减）
+        monitor = gen_monitor(scores, cfg, rng)
+
+        # 写入 DuckDB（按 DDL 顺序）
+        _insert(con, "dim_customer", customers)
+        _insert(con, "dim_customer_tag", tags)
+        _insert(con, "dim_product", products)
+        _insert(con, "dwd_loan_apply", applies)
+        _insert(con, "dws_loan_daily_snapshot", snapshot)
+        _insert(con, "dwd_repayment_record", repayment)
+        _insert(con, "dwd_model_score", scores)
+        _insert(con, "dwd_strategy_decision", decisions)
+        _insert(con, "dwd_feature_value", features)
+        _insert(con, "dwd_collection_case", cases)
+        _insert(con, "dwd_collection_action", actions)
+        _insert(con, "dws_model_monitor_daily", monitor)
+    finally:
+        con.close()
+
+
+def _insert(con: duckdb.DuckDBPyConnection, table: str, df: pd.DataFrame) -> None:
+    """注册 DataFrame 为临时视图，INSERT 到目标表（列按位置对齐）."""
+    if df.empty:
+        return
+    con.register("_tmp", df)
+    try:
+        con.execute(f"INSERT INTO {table} SELECT * FROM _tmp")
+    finally:
+        con.unregister("_tmp")
