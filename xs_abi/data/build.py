@@ -40,15 +40,20 @@ _OVERDUE_M1_DAYS = 30  # 首次入催时 overdue_days 的值
 
 
 def build(config_path: Path, output_path: Path, seed: int | None = None) -> None:
+    """原子化造数：写入 .tmp 文件成功后再 rename，失败时清理 tmp 不影响现有目标."""
+    import os
+
     cfg = load_config(config_path)
     actual_seed = seed if seed is not None else cfg.seed
     rng = np.random.default_rng(actual_seed)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    if output_path.exists():
-        output_path.unlink()
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    # 清理上次失败留下的 tmp
+    if tmp_path.exists():
+        tmp_path.unlink()
 
-    con = duckdb.connect(str(output_path))
+    con = duckdb.connect(str(tmp_path))
     try:
         create_schema(con)
 
@@ -67,6 +72,9 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         snapshot, repayment = gen_loans(applies, scores, customers, cfg, rng)
 
         # 9: 从 snapshot 抽取 M1 入催事件作为 collections 输入
+        # Phase 1 简化：每笔 loan 只记录一次入催（drop_duplicates loan_id）——
+        # 再次默认的 loan 不会生成第二个 collection case. enter_date 取月末
+        # 快照日（非真实逾期日），KPI 若测"催收介入时效"需按月粒度理解.
         coll_input = (
             snapshot[snapshot["overdue_days"] == _OVERDUE_M1_DAYS]
             .drop_duplicates(subset=["loan_id"])
@@ -96,8 +104,15 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dwd_collection_case", cases)
         _insert(con, "dwd_collection_action", actions)
         _insert(con, "dws_model_monitor_daily", monitor)
-    finally:
+
+    except Exception:
         con.close()
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+    con.close()
+    # 原子 rename（POSIX 保证原子性）
+    os.replace(tmp_path, output_path)
 
 
 def _insert(con: duckdb.DuckDBPyConnection, table: str, df: pd.DataFrame) -> None:
