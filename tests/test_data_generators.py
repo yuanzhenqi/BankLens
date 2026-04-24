@@ -108,3 +108,51 @@ def test_gen_applies_shape_and_temporal():
     q4 = applies[applies["month"].isin([10, 11, 12])].shape[0]
     q2 = applies[applies["month"].isin([4, 5, 6])].shape[0]
     assert q4 > q2
+
+
+def test_gen_applies_apply_date_within_config_range():
+    """所有申请日期必须在 cfg.date_start 和 cfg.date_end 之间."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    applies = gen_applies(customers, cfg, rng)
+    assert applies["apply_date"].min() >= cfg.date_start
+    assert applies["apply_date"].max() <= cfg.date_end
+
+
+def test_gen_applies_amount_median_by_product_realistic():
+    """产品特定金额分布：AUTO 远高于 CL，CL 远高于 CC."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    applies = gen_applies(customers, cfg, rng)
+    med = applies.groupby("product_type")["apply_amount"].median()
+    assert med["CC"] < med["CL"] < med["AUTO"]
+    # 数量级检验：AUTO 应至少是 CC 的 5 倍
+    assert med["AUTO"] > 5 * med["CC"]
+
+
+def test_gen_applies_customer_coverage_high():
+    """50k 申请在 10k 客户上随机分配，应覆盖 >95% 客户."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    applies = gen_applies(customers, cfg, rng)
+    coverage = applies["cust_id"].nunique() / cfg.customer_count
+    assert coverage > 0.95
+
+
+def test_gen_applies_product_weights_approximately_match():
+    """产品分布应大致匹配 [CC 0.4, CL 0.5, AUTO 0.1]."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    applies = gen_applies(customers, cfg, rng)
+    dist = applies["product_type"].value_counts(normalize=True)
+    assert 0.37 < dist["CC"] < 0.43
+    assert 0.47 < dist["CL"] < 0.53
+    assert 0.07 < dist["AUTO"] < 0.13
