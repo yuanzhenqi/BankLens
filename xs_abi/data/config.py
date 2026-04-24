@@ -43,7 +43,9 @@ class CollectionTransition(_Base):
 class TemporalPatterns(_Base):
     q4_apply_boost: float = Field(gt=0)
     spring_festival_pre_boost: float = Field(gt=0)
+    spring_festival_post_drop: float = Field(gt=0, le=1)
     weekend_apply_drop: float = Field(gt=0)
+    spring_festival_dates: list[date]
 
 
 class CustomerConfig(_Base):

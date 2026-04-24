@@ -44,7 +44,12 @@ collection_transition:
 temporal_patterns:
   q4_apply_boost: 1.15
   spring_festival_pre_boost: 1.30
+  spring_festival_post_drop: 0.70
   weekend_apply_drop: 0.60
+  spring_festival_dates:
+    - "2024-02-10"
+    - "2025-01-29"
+    - "2026-02-17"
 
 customer:
   age_mean: 32

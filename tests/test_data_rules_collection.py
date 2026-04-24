@@ -23,3 +23,12 @@ def test_m3_case_recovers_rarely():
     outcomes = [simulate_case_outcome("M3", rng, cfg) for _ in range(10_000)]
     recovered = sum(1 for o in outcomes if o == "recovered")
     assert 0.14 < recovered / 10_000 < 0.22
+
+
+def test_m2_case_recovery_rate():
+    """M2 催回约 45%."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    outcomes = [simulate_case_outcome("M2", rng, cfg) for _ in range(10_000)]
+    recovered = sum(1 for o in outcomes if o == "recovered")
+    assert 0.40 < recovered / 10_000 < 0.50
