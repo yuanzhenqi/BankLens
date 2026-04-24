@@ -368,3 +368,34 @@ def test_gen_loans_all_approved_appear_in_snapshot():
     n_loans_in_snapshot = snapshot["loan_id"].nunique()
     assert n_loans_in_snapshot == n_approved, \
         f"APPROVED={n_approved} 但 snapshot 只有 {n_loans_in_snapshot} 个 loan_id"
+
+
+def test_gen_collections_recovery_rate_matches_rule():
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    from xs_abi.data.generators.collections import gen_collections
+    # 构造 1000 个 M1 入催案件
+    cases_input = pd.DataFrame({
+        "loan_id": [f"L{i:08d}" for i in range(1000)],
+        "cust_id": [f"C{i:07d}" for i in range(1000)],
+        "enter_date": pd.date_range("2025-01-01", periods=1000, freq="D").date,
+        "enter_stage": ["M1"] * 1000,
+        "enter_principal": [10000.0] * 1000,
+    })
+    cases, actions = gen_collections(cases_input, cfg, rng)
+    recovered = (cases["exit_reason"] == "recovered").mean()
+    assert 0.65 < recovered < 0.75
+
+
+def test_gen_monitor_has_ks_decay_for_model_v2():
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    from xs_abi.data.generators.monitor import gen_monitor
+    scores = pd.DataFrame({"score_date": pd.date_range(cfg.date_start, cfg.date_end, freq="D").date})
+    monitor = gen_monitor(scores, cfg, rng)
+    m2 = monitor[monitor["model_name"] == "model_v2"].copy()
+    m2["stat_date"] = pd.to_datetime(m2["stat_date"])
+    before = m2[m2["stat_date"] < pd.Timestamp("2026-01-01")]["ks"].mean()
+    after = m2[m2["stat_date"] >= pd.Timestamp("2026-03-31")]["ks"].mean()
+    assert before > after
+    assert before > 0.34 and after < 0.30
