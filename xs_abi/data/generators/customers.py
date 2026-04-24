@@ -1,6 +1,11 @@
 """客户维度生成."""
 from __future__ import annotations
 
+# RNG consumption order is part of the public contract for deterministic
+# reproducibility. Do NOT reorder existing draws; appending new draws at
+# the end is OK. Any refactor that changes order silently invalidates all
+# golden/ground-truth data downstream.
+
 from datetime import timedelta
 
 import numpy as np
