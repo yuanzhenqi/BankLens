@@ -88,3 +88,23 @@ def test_gen_customer_tags_effective_date_not_before_register():
         customers[["cust_id", "register_date"]], on="cust_id"
     )
     assert (merged["effective_date"] >= merged["register_date"]).all()
+
+
+def test_gen_applies_shape_and_temporal():
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    applies = gen_applies(customers, cfg, rng)
+    assert len(applies) == cfg.apply_count
+    assert applies["apply_id"].is_unique
+    assert set(applies["product_type"]).issubset({"CC", "CL", "AUTO"})
+    assert set(applies["channel"]).issubset({"branch", "app", "third_party"})
+    # 审批通过率 ≈ 20%
+    approval = (applies["apply_status"] == "APPROVED").mean()
+    assert 0.17 < approval < 0.23
+    # Q4 申请量应高于 Q2
+    applies["month"] = pd.to_datetime(applies["apply_date"]).dt.month
+    q4 = applies[applies["month"].isin([10, 11, 12])].shape[0]
+    q2 = applies[applies["month"].isin([4, 5, 6])].shape[0]
+    assert q4 > q2
