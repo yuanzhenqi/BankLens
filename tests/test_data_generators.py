@@ -326,3 +326,45 @@ def test_gen_loans_principal_monotonically_non_increasing():
         # 允许浮点微差
         diffs = series.diff().dropna()
         assert (diffs <= 1e-6).all(), f"loan {lid} principal_balance 非单调递减：{diffs.tolist()}"
+
+
+def test_gen_loans_state_transitions_are_legal():
+    """状态机合法性：CLOSED/CHARGED_OFF 必须是吸收态，不能再回到 NORMAL/OVERDUE."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    from xs_abi.data.generators.scores import gen_scores
+    from xs_abi.data.generators.loans import gen_loans
+    applies = gen_applies(customers, cfg, rng)
+    scores = gen_scores(applies, cfg, rng)
+    snapshot, _ = gen_loans(applies, scores, customers, cfg, rng)
+
+    # 抽 100 笔贷款验证 no illegal transitions
+    sample_ids = snapshot["loan_id"].drop_duplicates().sample(100, random_state=42).tolist()
+    absorbed = {"CLOSED", "CHARGED_OFF"}
+    for lid in sample_ids:
+        series = snapshot[snapshot["loan_id"] == lid].sort_values("stat_date")["loan_status"]
+        prev = None
+        for st in series:
+            if prev in absorbed and st not in absorbed:
+                raise AssertionError(f"loan {lid}: 非法转移 {prev} -> {st}")
+            prev = st
+
+
+def test_gen_loans_all_approved_appear_in_snapshot():
+    """所有 APPROVED 的 apply 都必须在 snapshot 中有至少一条记录."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    from xs_abi.data.generators.scores import gen_scores
+    from xs_abi.data.generators.loans import gen_loans
+    applies = gen_applies(customers, cfg, rng)
+    scores = gen_scores(applies, cfg, rng)
+    snapshot, _ = gen_loans(applies, scores, customers, cfg, rng)
+    # snapshot 的贷款数应等于 APPROVED 申请数
+    n_approved = (applies["apply_status"] == "APPROVED").sum()
+    n_loans_in_snapshot = snapshot["loan_id"].nunique()
+    assert n_loans_in_snapshot == n_approved, \
+        f"APPROVED={n_approved} 但 snapshot 只有 {n_loans_in_snapshot} 个 loan_id"

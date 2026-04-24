@@ -12,6 +12,8 @@ Phase 1 简化（重要）：
 - overdue_days 每月未催回时 +30，>=180 → CHARGED_OFF（principal 置 0）.
 - 贷款到期（mob > term_months）强制 CLOSED.
 - CLOSED/CHARGED_OFF 状态后继续发快照，principal=0. 查询时按 loan_status 过滤.
+- CHARGED_OFF 保留最后的 overdue_days（≥180）不重置. 查询聚合 overdue_days 时
+  务必 filter by loan_status IN ('NORMAL', 'OVERDUE')，否则会被已核销的陈旧值污染.
 
 性能：预计算 hazard 查找表（~5×3×3×60 ≈ 2700 条目），避免 ~220k 次 default_hazard 调用.
 
@@ -33,6 +35,11 @@ from xs_abi.data.rules.hazard import default_hazard
 
 
 def _month_ends(start: date, end: date) -> list[date]:
+    """生成 [start, end] 中每月最后一天的日期列表.
+
+    若 end 不是月末，最后追加 end 作为 "部分月快照"，确保 end 前一天放款的贷款
+    也至少有一条 snapshot 记录.
+    """
     out: list[date] = []
     d = start.replace(day=1)
     while d <= end:
@@ -44,6 +51,9 @@ def _month_ends(start: date, end: date) -> list[date]:
         if start <= month_end <= end:
             out.append(month_end)
         d = next_month
+    # 若最后一个 month_end 没覆盖到 end（end 在月中），追加 end 作为部分月快照
+    if not out or out[-1] < end:
+        out.append(end)
     return out
 
 
@@ -98,10 +108,7 @@ def gen_loans(
 
     # 预提取 numpy 数组（避免循环内 iloc 开销）
     loan_ids = [f"L{i:08d}" for i in range(n)]
-    disburse_dates = [
-        pd.Timestamp(d).date() if not isinstance(d, date) else d
-        for d in approved["apply_date"].values
-    ]
+    disburse_dates = pd.to_datetime(approved["apply_date"]).dt.date.tolist()
     loan_amounts = approved["apply_amount"].to_numpy()
     products = approved["product_type"].to_numpy()
     channels = approved["channel"].to_numpy()
@@ -152,6 +159,26 @@ def gen_loans(
                 continue
             mob = (me.year - disburse.year) * 12 + (me.month - disburse.month)
 
+            # MOB=0 (放款当月): 只发 snapshot，不处理 hazard/payment
+            if mob == 0:
+                snapshot_rows.append({
+                    "loan_id": loan_id,
+                    "cust_id": cust_id,
+                    "product_type": product,
+                    "channel": channel,
+                    "region": region,
+                    "loan_amount": amount,
+                    "principal_balance": round(principal, 2),
+                    "overdue_days": 0,
+                    "loan_status": "NORMAL",
+                    "stat_date": me,
+                    "disbursement_date": disburse,
+                    "apr": apr,
+                    "term_months": term_months,
+                })
+                continue
+
+            # MOB >= 1: 正常状态机
             # 到期强制 CLOSED（防止 MOB 无限增长）
             if mob > term_months and status not in ("CLOSED", "CHARGED_OFF"):
                 status = "CLOSED"
