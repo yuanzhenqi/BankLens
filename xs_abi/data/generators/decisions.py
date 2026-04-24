@@ -1,4 +1,8 @@
-"""策略决策生成器."""
+"""策略决策生成器.
+
+RNG 消费顺序：per-row: integers(1,4) 决定命中规则数 → choice(pool, size) 抽规则.
+Do NOT reorder.
+"""
 from __future__ import annotations
 
 import numpy as np
@@ -9,7 +13,7 @@ def gen_decisions(applies: pd.DataFrame, scores: pd.DataFrame, rng: np.random.Ge
     merged = applies.merge(scores[["apply_id", "score_bin"]], on="apply_id")
     rule_pool = ["R001_age", "R002_score", "R003_income", "R004_overdue"]
     hits = [
-        ",".join(rng.choice(rule_pool, size=rng.integers(0, 3), replace=False))
+        ",".join(rng.choice(rule_pool, size=rng.integers(1, 4), replace=False))
         for _ in range(len(merged))
     ]
     return pd.DataFrame({

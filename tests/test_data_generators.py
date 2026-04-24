@@ -158,14 +158,14 @@ def test_gen_applies_product_weights_approximately_match():
     assert 0.07 < dist["AUTO"] < 0.13
 
 
-def test_gen_scores_correlated_with_bin():
+def test_gen_scores_all_bins_present():
     cfg = load_config(Path("semantic/config/seed.yml"))
     rng = np.random.default_rng(42)
     customers = gen_customers(cfg, rng)
     from xs_abi.data.generators.applies import gen_applies
     from xs_abi.data.generators.scores import gen_scores
     applies = gen_applies(customers, cfg, rng)
-    scores = gen_scores(applies, rng)
+    scores = gen_scores(applies, cfg, rng)
     assert len(scores) == len(applies)
     # score_bin 应均匀分布
     bin_counts = scores["score_bin"].value_counts()
@@ -187,3 +187,44 @@ def test_gen_features_has_psi_drift():
     aug = age[age["apply_date"].dt.to_period("M") == "2025-08"]["feature_value"].mean()
     oct_ = age[age["apply_date"].dt.to_period("M") == "2025-10"]["feature_value"].mean()
     assert oct_ < aug - 0.5  # 漂移后均值下降 ≥ 0.5 岁
+
+
+def test_gen_scores_monotonic_mean_by_bin():
+    """分档均值应随 bin 递增（因为阈值递增）."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    from xs_abi.data.generators.scores import gen_scores
+    applies = gen_applies(customers, cfg, rng)
+    scores = gen_scores(applies, cfg, rng)
+    means = scores.groupby("score_bin")["score"].mean().sort_index()
+    assert list(means.values) == sorted(means.values)
+
+
+def test_gen_decisions_rule_hit_non_empty():
+    """每个 decision row 应至少命中 1 条规则, 不能全空."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    from xs_abi.data.generators.scores import gen_scores
+    from xs_abi.data.generators.decisions import gen_decisions
+    applies = gen_applies(customers, cfg, rng)
+    scores = gen_scores(applies, cfg, rng)
+    decisions = gen_decisions(applies, scores, rng)
+    assert (decisions["rule_hit"].str.len() > 0).all()
+    assert len(decisions) == len(applies)
+
+
+def test_gen_features_three_per_apply():
+    """每个 apply 应产出恰好 3 条 feature row."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    rng = np.random.default_rng(42)
+    customers = gen_customers(cfg, rng)
+    from xs_abi.data.generators.applies import gen_applies
+    from xs_abi.data.generators.features import gen_features
+    applies = gen_applies(customers, cfg, rng)
+    features = gen_features(applies, customers, cfg, rng)
+    assert len(features) == 3 * len(applies)
+    assert set(features["feature_name"]) == {"age", "credit_score_bin", "income_level_num"}
