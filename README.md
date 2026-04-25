@@ -179,6 +179,60 @@ COPYFILE_DISABLE=1 pip install -e ".[dev]"
 
 `.gitignore` 已包含 `._*` 过滤；语义层 loader 也会主动跳过 `._*` 文件。
 
+## Phase 2 前端 (PoC)
+
+启动 NiceGUI 前端：
+
+```bash
+xs-abi web                    # 默认 127.0.0.1:8080
+xs-abi web --host 0.0.0.0     # 局域网内可访问
+xs-abi web --port 8888        # 改端口
+```
+
+打开 http://127.0.0.1:8080 看到三栏 BI 风格界面。
+
+### 支持的查询模式（Phase 2 mock）
+
+| 关键词 | 路径 | 图表 |
+|---|---|---|
+| `M3+` / `消费贷 ... 趋势` | A 路径（治理）| 折线图 |
+| `在贷` / `余额` | A 路径（治理）| KPI |
+| `通过率` / `审批` | A 路径（治理）| KPI |
+| 其他 | C 路径（未治理）| 表格 |
+
+### Phase 2 功能范围
+
+- ✓ 三栏布局：指标树 / 主区 / Agent 轨迹
+- ✓ 初始空态 + 推荐 chip
+- ✓ A 路径成功结果（数据表 + 图表 + SQL）
+- ✓ AG-Grid 数据表 + ECharts 图表 + SQL 高亮
+- ✓ 7 步 Agent 折叠时间线
+- ✓ E2E 测试（NiceGUI User harness）
+- ✗ Clarifier 反问（Phase 3）
+- ✗ 失败状态 / 重试可视化（Phase 3）
+- ✗ Agent 步骤展开详情（Phase 3）
+- ✗ 反馈闭环 / 历史持久化（Phase 5）
+- ✗ 真实 LangGraph 编排（Phase 3，目前是 mock）
+
+### 架构层
+
+```
+xs_abi/app/
+├── main.py              # NiceGUI 入口 + ui.page("/")
+├── api.py               # mock query runner（pattern → metric_sql → trace）
+├── state.py             # AppState 反应式状态
+├── theme.py             # 调色板 + 字体 + 密度
+└── components/
+    ├── empty_state.py   # 初始空态
+    ├── result_table.py  # AG-Grid 包装
+    ├── result_chart.py  # ECharts + Viz Picker 规则
+    ├── result_sql.py    # SQL 高亮 + 路径徽标
+    ├── agent_step.py    # 单 agent 步骤卡
+    ├── sidebar_left.py  # 指标树 + 历史 + 输入
+    ├── sidebar_right.py # Agent 轨迹时间线
+    └── result_view.py   # 主区 Tab 容器
+```
+
 ## 设计与实施文档
 
 - 设计稿：[`docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md`](docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md) — 完整 12 节系统架构（4 层架构 / 9 Agent + Orchestrator / 语义层 / 准确度工程 / 造数 / 沙箱 / 6 周里程碑 / 风险 / 决策摘要）
