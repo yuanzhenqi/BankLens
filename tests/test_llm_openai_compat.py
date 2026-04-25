@@ -68,6 +68,20 @@ async def test_complete_json_raises_after_max_retries(client):
 
 
 @pytest.mark.asyncio
+async def test_complete_json_strips_markdown_fences(client):
+    """部分模型（Qwen 等）即使 JSON mode 也会包 ```json\\n...\\n``` 代码块."""
+    wrapped = AsyncMock()
+    wrapped.choices = [AsyncMock(message=AsyncMock(
+        content='```json\n{"metric":"m1","confidence":0.7}\n```'
+    ))]
+    with patch.object(client._client.chat.completions, "create",
+                      AsyncMock(return_value=wrapped)):
+        result = await client.complete_json("sys", "user", _Schema)
+    assert result.metric == "m1"
+    assert result.confidence == 0.7
+
+
+@pytest.mark.asyncio
 async def test_complete_text_returns_string(client):
     fake = AsyncMock()
     fake.choices = [AsyncMock(message=AsyncMock(content="hello"))]

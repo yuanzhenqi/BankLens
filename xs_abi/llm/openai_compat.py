@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 
 from openai import AsyncOpenAI
 from pydantic import BaseModel, ValidationError
@@ -10,6 +11,14 @@ from pydantic import BaseModel, ValidationError
 from xs_abi.llm.base import LLMClient, LLMError
 
 logger = logging.getLogger(__name__)
+
+# 部分模型（Qwen 等）即使 JSON mode 也会包 markdown 代码块，先剥掉再 parse
+_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*\n?(.*?)\n?```\s*$", re.DOTALL)
+
+
+def _strip_json_fences(content: str) -> str:
+    m = _FENCE_RE.match(content)
+    return m.group(1).strip() if m else content
 
 
 class OpenAICompatClient(LLMClient):
@@ -46,7 +55,8 @@ class OpenAICompatClient(LLMClient):
                 response_format={"type": "json_object"},
                 temperature=temperature,
             )
-            content = response.choices[0].message.content or ""
+            raw = response.choices[0].message.content or ""
+            content = _strip_json_fences(raw)
             try:
                 return schema.model_validate_json(content)
             except ValidationError as e:
