@@ -76,5 +76,17 @@ def data_verify(
     raise typer.Exit(1)
 
 
+@app.command("web")
+def web(
+    host: str = typer.Option("127.0.0.1", help="监听地址"),
+    port: int = typer.Option(8080, help="端口"),
+    reload: bool = typer.Option(False, help="开发模式自动重载"),
+) -> None:
+    """启动 NiceGUI 前端服务."""
+    typer.secho(f"启动 NiceGUI: http://{host}:{port}", fg=typer.colors.GREEN)
+    from xs_abi.app.main import run
+    run(host=host, port=port, reload=reload)
+
+
 if __name__ == "__main__":
     app()
