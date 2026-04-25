@@ -10,6 +10,11 @@
 
 可用维度: product_type / channel / region / stat_date / apply_date
 
+filters 取值代码（必须用代码不要用中文标签）:
+- product_type: CC=信用卡分期/卡分期, CL=消费贷/现金贷/小额消费贷, AUTO=车贷/汽车贷款
+- apply_status: APPROVED, REJECTED, PENDING
+- loan_status: NORMAL, OVERDUE, CHARGED_OFF, CLOSED
+
 输出 JSON（严格遵守 schema）:
 {
   "metrics": ["<metric label or synonym>"],
