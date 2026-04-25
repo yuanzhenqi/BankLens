@@ -43,8 +43,13 @@ include = ["xs_abi*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --cov=xs_abi --cov-report=term-missing"
+addopts = "-v --cov=xs_abi --cov-report=term-missing -m 'not slow and not llm_real'"
 asyncio_mode = "auto"
+markers = [
+    "slow: 真实加载大模型（bge-m3 首次 1.3GB），CI 默认跳过",
+    "llm_real: 真实 LLM API 调用（要花钱），CI 默认跳过",
+    "integration: 集成测试（vcr 重放），mock 默认开启",
+]
 
 [tool.ruff]
 line-length = 100
