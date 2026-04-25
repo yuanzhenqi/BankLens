@@ -23,6 +23,8 @@ import duckdb
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from xs_abi.data.metric_sql import METRIC_SQL
+
 
 class ManifestEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -51,14 +53,7 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
         {"stat_date": target_date, "product_type": "CL"},
         {"stat_date": target_date, "product_type": "AUTO"},
     ]:
-        where = f"stat_date = DATE '{filters['stat_date']}' AND loan_status IN ('NORMAL','OVERDUE')"
-        if "product_type" in filters:
-            where += f" AND product_type = '{filters['product_type']}'"
-        sql = f"""
-            SELECT SUM(CASE WHEN overdue_days >= 90 THEN principal_balance ELSE 0 END)
-                   / NULLIF(SUM(principal_balance), 0)
-            FROM dws_loan_daily_snapshot WHERE {where}
-        """
+        sql = METRIC_SQL["overdue_rate_m3"](filters)
         val = con.execute(sql).fetchone()[0] or 0.0
         known_values.append({
             "metric": "overdue_rate_m3",
@@ -69,32 +64,24 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
 
     # === 新增放款金额（4 个月，确保 >= 20 总条目）===
     for month in ["2025-07", "2025-10", "2025-11", "2025-12"]:
-        sql = f"""
-            SELECT SUM(loan_amount)
-            FROM dws_loan_daily_snapshot
-            WHERE stat_date = disbursement_date
-              AND strftime(stat_date, '%Y-%m') = '{month}'
-        """
+        filters = {"month": month}
+        sql = METRIC_SQL["new_loan_amount"](filters)
         val = con.execute(sql).fetchone()[0] or 0.0
         known_values.append({
             "metric": "new_loan_amount",
-            "filters": {"month": month},
+            "filters": filters,
             "expected_value": round(float(val), 2),
             "tolerance": 100.0,
         })
 
     # === 在贷余额（4 个月末）===
     for month_end in ["2025-09-30", "2025-12-31", "2026-01-31", "2026-03-31"]:
-        sql = f"""
-            SELECT SUM(principal_balance)
-            FROM dws_loan_daily_snapshot
-            WHERE stat_date = DATE '{month_end}'
-              AND loan_status IN ('NORMAL','OVERDUE')
-        """
+        filters = {"stat_date": month_end}
+        sql = METRIC_SQL["principal_balance"](filters)
         val = con.execute(sql).fetchone()[0] or 0.0
         known_values.append({
             "metric": "principal_balance",
-            "filters": {"stat_date": month_end},
+            "filters": filters,
             "expected_value": round(float(val), 2),
             "tolerance": 100.0,
         })
@@ -102,46 +89,37 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
     # === 审批通过率（4 个月）===
     # 分母排除 PENDING，匹配 YAML business_rule "通过率统计排除 apply_status = 'PENDING' 的在途申请"
     for month in ["2025-07", "2025-10", "2026-01", "2026-03"]:
-        sql = f"""
-            SELECT SUM(CASE WHEN apply_status='APPROVED' THEN 1 ELSE 0 END) * 1.0 /
-                NULLIF(SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END), 0)
-            FROM dwd_loan_apply
-            WHERE strftime(apply_date, '%Y-%m') = '{month}'
-        """
+        filters = {"month": month}
+        sql = METRIC_SQL["approval_rate"](filters)
         val = con.execute(sql).fetchone()[0] or 0.0
         known_values.append({
             "metric": "approval_rate",
-            "filters": {"month": month},
+            "filters": filters,
             "expected_value": round(float(val), 6),
             "tolerance": 0.005,
         })
 
     # === KS 衰减（model_v2，2 个时间点）===
     for d in ["2025-12-31", "2026-03-31"]:
-        sql = f"""
-            SELECT AVG(ks) FROM dws_model_monitor_daily
-            WHERE model_name = 'model_v2' AND stat_date = DATE '{d}'
-        """
+        filters = {"stat_date": d}
+        sql = METRIC_SQL["model_v2_ks"](filters)
         val = con.execute(sql).fetchone()[0] or 0.0
         known_values.append({
             "metric": "model_v2_ks",
-            "filters": {"stat_date": d},
+            "filters": filters,
             "expected_value": round(float(val), 4),
             "tolerance": 0.02,
         })
 
     # === 催收催回率（按 stage）===
     for stage in ["M1", "M2", "M3"]:
-        sql = f"""
-            SELECT AVG(CASE WHEN exit_reason = 'recovered' THEN 1.0 ELSE 0.0 END)
-            FROM dwd_collection_case
-            WHERE enter_stage = '{stage}'
-        """
-        result = con.execute(sql).fetchone()
-        val = result[0] if result and result[0] is not None else 0.0
+        filters = {"enter_stage": stage}
+        sql = METRIC_SQL["collection_recovery_rate"](filters)
+        row = con.execute(sql).fetchone()
+        val = row[0] if row and row[0] is not None else 0.0
         known_values.append({
             "metric": "collection_recovery_rate",
-            "filters": {"enter_stage": stage},
+            "filters": filters,
             "expected_value": round(float(val), 4),
             "tolerance": 0.05,  # 案件数量较少，方差大
         })

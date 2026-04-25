@@ -60,3 +60,29 @@ def test_verify_result_counts_consistent(full_db: tuple[Path, Path]):
     db, manifest = full_db
     result = run_verification(db, manifest)
     assert result.passed + result.failed == result.total
+
+
+def test_verify_empty_manifest_returns_zero_counts(full_db: tuple[Path, Path], tmp_path: Path):
+    """空 known_values 应返回 total=0, passed=0, failed=0."""
+    db, _ = full_db
+    empty = tmp_path / "empty.yml"
+    empty.write_text(yaml.safe_dump({
+        "data_version": "1.0.0",
+        "seed": 42,
+        "generated_at": "2026-04-25T00:00:00+00:00",
+        "known_values": [],
+    }))
+    result = run_verification(db, empty)
+    assert result.total == 0
+    assert result.passed == 0
+    assert result.failed == 0
+
+
+def test_verify_malformed_manifest_raises():
+    """缺少必填字段的 manifest YAML 应被 Pydantic 拒绝."""
+    from pydantic import ValidationError
+    bad = Path("/tmp/_bad_manifest.yml")
+    bad.write_text(yaml.safe_dump({"foo": "bar"}))  # 完全缺失必填
+    with pytest.raises(ValidationError):
+        run_verification(Path("/tmp/_dummy.duckdb"), bad)
+    bad.unlink()
