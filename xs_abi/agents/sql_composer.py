@@ -1,7 +1,6 @@
 """SQL Composer — A 模板路径（无 LLM）+ C 自由生成路径（LLM）."""
 from __future__ import annotations
 
-import json
 from datetime import datetime
 
 from pydantic import BaseModel
