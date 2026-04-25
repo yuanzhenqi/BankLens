@@ -127,18 +127,25 @@ def _make_viz_picker_node(llm: LLMClient):
         if state.execution_error:
             return state
         t0 = time.time()
-        result = pick_viz(state.columns, state.rows, state.user_query, llm=llm)
-        if asyncio.iscoroutine(result):
-            chart_type, option = await result
-        else:
-            chart_type, option = result
-        state.chart_type = chart_type
-        state.chart_option = option
-        duration = int((time.time() - t0) * 1000)
-        state.agent_trace.append(AgentStep(
-            name="Viz Picker", duration_ms=duration, status="success",
-            summary=f"自动选型 → {chart_type}",
-        ))
+        try:
+            result = pick_viz(state.columns, state.rows, state.user_query, llm=llm)
+            if asyncio.iscoroutine(result):
+                chart_type, option = await result
+            else:
+                chart_type, option = result
+            state.chart_type = chart_type
+            state.chart_option = option
+            duration = int((time.time() - t0) * 1000)
+            state.agent_trace.append(AgentStep(
+                name="Viz Picker", duration_ms=duration, status="success",
+                summary=f"自动选型 → {chart_type}",
+            ))
+        except Exception as e:  # noqa: BLE001
+            duration = int((time.time() - t0) * 1000)
+            state.execution_error = f"Viz Picker failed: {e}"
+            state.agent_trace.append(AgentStep(
+                name="Viz Picker", duration_ms=duration, status="failed", summary=str(e),
+            ))
         return state
     return node
 
