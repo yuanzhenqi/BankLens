@@ -1,0 +1,267 @@
+interactions:
+- request:
+    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"\u4F60\u662F\u94F6\u884C\u6D88\u91D1
+      BI \u7684\u610F\u56FE\u89E3\u6790\u52A9\u624B\u3002\u4E25\u683C\u6309 JSON schema
+      \u8F93\u51FA\uFF0C\u4E0D\u8981\u8FD4\u56DE\u4EFB\u4F55\u989D\u5916\u6587\u672C\u3002\"},{\"role\":\"user\",\"content\":\"\u4F60\u662F\u94F6\u884C\u6D88\u91D1
+      BI \u7CFB\u7EDF\u7684\u610F\u56FE\u89E3\u6790\u52A9\u624B\u3002\u628A\u7528\u6237\u7684\u4E2D\u6587\u95EE\u9898\u89E3\u6790\u6210\u7ED3\u6784\u5316
+      JSON\u3002\\n\\n\u53EF\u7528 metric\uFF08\u4EC5\u4F9B\u8BC6\u522B\u610F\u56FE\uFF0C\u4E0D\u5FC5\u5B8C\u5168\u5339\u914D
+      \u2014 Entity Linker \u4F1A\u505A\u6700\u7EC8\u6620\u5C04\uFF09\uFF1A\\n- M3+
+      \u903E\u671F\u7387 (overdue_rate_m3) - \u540C\u4E49: M3+, 90+\u903E\u671F\u7387,
+      \u4E0D\u826F\u7387\\n- \u65B0\u589E\u653E\u6B3E\u91D1\u989D (new_loan_amount)
+      - \u540C\u4E49: \u653E\u6B3E\u989D, \u65B0\u53D1\u653E\u8D37\u6B3E\\n- \u5728\u8D37\u4F59\u989D
+      (principal_balance) - \u540C\u4E49: \u4F59\u989D, \u672C\u91D1\u4F59\u989D\\n-
+      \u5BA1\u6279\u901A\u8FC7\u7387 (approval_rate) - \u540C\u4E49: \u901A\u8FC7\u7387,
+      \u8FC7\u4EF6\u7387\\n- \u6A21\u578B KS (model_v2_ks) - \u540C\u4E49: \u6A21\u578B\u8868\u73B0,
+      ks\\n- \u50AC\u6536\u56DE\u6536\u7387 (collection_recovery_rate) - \u540C\u4E49:
+      \u50AC\u56DE\u7387\\n\\n\u53EF\u7528\u7EF4\u5EA6: product_type / channel / region
+      / stat_date / apply_date\\n\\nfilters \u53D6\u503C\u4EE3\u7801\uFF08\u5FC5\u987B\u7528\u4EE3\u7801\u4E0D\u8981\u7528\u4E2D\u6587\u6807\u7B7E\uFF09:\\n-
+      product_type: CC=\u4FE1\u7528\u5361\u5206\u671F/\u5361\u5206\u671F, CL=\u6D88\u8D39\u8D37/\u73B0\u91D1\u8D37/\u5C0F\u989D\u6D88\u8D39\u8D37,
+      AUTO=\u8F66\u8D37/\u6C7D\u8F66\u8D37\u6B3E\\n- apply_status: APPROVED, REJECTED,
+      PENDING\\n- loan_status: NORMAL, OVERDUE, CHARGED_OFF, CLOSED\\n\\n\u8F93\u51FA
+      JSON\uFF08\u4E25\u683C\u9075\u5B88 schema\uFF09:\\n{\\n  \\\"metrics\\\": [\\\"<metric
+      label or synonym>\\\"],\\n  \\\"dimensions\\\": [\\\"<dim>\\\"] | [],\\n  \\\"filters\\\":
+      {\\\"<key>\\\": \\\"<value>\\\"} | {},\\n  \\\"time_range\\\": {\\\"start\\\":
+      \\\"YYYY-MM-DD\\\", \\\"end\\\": \\\"YYYY-MM-DD\\\"} | null,\\n  \\\"granularity\\\":
+      \\\"day\\\" | \\\"month\\\" | \\\"quarter\\\" | null\\n}\\n\\n\u65F6\u95F4\u8868\u8FBE\u63A8\u7406\u793A\u4F8B:\\n-
+      \\\"\u4ECA\u5E74\u4E09\u6708\\\" \u2192 start=2026-03-01, end=2026-03-31, granularity=month\\n-
+      \\\"Q1\\\" \u2192 start=2026-01-01, end=2026-03-31, granularity=quarter\\n-
+      \\\"\u4E0A\u4E2A\u6708\\\" \u2192 \u5F53\u524D\u6708\u51CF 1\\n- \u6CA1\u660E\u786E\u65F6\u95F4
+      \u2192 time_range=null\\n\\n\u7528\u6237\u95EE\u9898: \u4ECA\u5E74\u4E09\u6708\u4EFD\u6D88\u8D39\u8D37\u4E0D\u826F\u7387\"}],\"model\":\"qwen3.6-plus\",\"response_format\":{\"type\":\"json_object\"},\"temperature\":0.0}"
+    headers:
+      Accept:
+      - application/json
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '1845'
+      Content-Type:
+      - application/json
+      Host:
+      - api.example.com
+      User-Agent:
+      - AsyncOpenAI/Python 2.32.0
+      X-Stainless-Arch:
+      - arm64
+      X-Stainless-Async:
+      - async:asyncio
+      X-Stainless-Lang:
+      - python
+      X-Stainless-OS:
+      - MacOS
+      X-Stainless-Package-Version:
+      - 2.32.0
+      X-Stainless-Runtime:
+      - CPython
+      X-Stainless-Runtime-Version:
+      - 3.11.15
+      x-stainless-read-timeout:
+      - '30.0'
+      x-stainless-retry-count:
+      - '0'
+    method: POST
+    uri: https://api.example.com/v1/chat/completions
+  response:
+    body:
+      string: "{\"created\":1777128411,\"usage\":{\"completion_tokens\":1206,\"prompt_tokens\":524,\"completion_tokens_details\":{\"text_tokens\":1206,\"reasoning_tokens\":1113},\"prompt_tokens_details\":{\"text_tokens\":524},\"total_tokens\":1730},\"model\":\"qwen3.6-plus\",\"id\":\"chatcmpl-1b19a6ac-d898-98be-a0a9-8281628c3bd7\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"{\\n
+        \ \\\"metrics\\\": [\\\"\u4E0D\u826F\u7387\\\"],\\n  \\\"dimensions\\\": [],\\n
+        \ \\\"filters\\\": {\\n    \\\"product_type\\\": \\\"CL\\\"\\n  },\\n  \\\"time_range\\\":
+        {\\n    \\\"start\\\": \\\"2026-03-01\\\",\\n    \\\"end\\\": \\\"2026-03-31\\\"\\n
+        \ },\\n  \\\"granularity\\\": \\\"month\\\"\\n}\",\"reasoning_content\":\"\u7528\u6237\u95EE\u9898:
+        \\\"\u4ECA\u5E74\u4E09\u6708\u4EFD\u6D88\u8D39\u8D37\u4E0D\u826F\u7387\\\"\\n\\n1.
+        \ **\u5206\u6790\u6307\u6807 (metrics)**:\\n    *   \u7528\u6237\u63D0\u5230
+        \\\"\u4E0D\u826F\u7387\\\"\u3002\\n    *   \u6839\u636E\u63D0\u4F9B\u7684
+        metric \u5217\u8868: \\\"M3+ \u903E\u671F\u7387 (overdue_rate_m3) - \u540C\u4E49:
+        M3+, 90+\u903E\u671F\u7387, \u4E0D\u826F\u7387\\\"\u3002\\n    *   \u6240\u4EE5
+        metrics \u5E94\u8BE5\u662F [\\\"\u4E0D\u826F\u7387\\\"] \u6216 [\\\"M3+ \u903E\u671F\u7387\\\"]\u3002\u6839\u636E
+        prompt \u793A\u4F8B\uFF0C\u901A\u5E38\u4FDD\u7559\u7528\u6237\u539F\u8BCD\u6216\u6807\u51C6\u8BCD\uFF0C\u8FD9\u91CC\u7528
+        \\\"\u4E0D\u826F\u7387\\\" \u6216 \\\"M3+ \u903E\u671F\u7387\\\" \u90FD\u53EF\u4EE5\uFF0C\u4F46
+        prompt \u8BF4 \\\"metrics: [\\\"<metric label or synonym>\\\"]\\\"\uFF0C\u6211\u53EF\u4EE5\u7528
+        \\\"\u4E0D\u826F\u7387\\\"\u3002\\n\\n2.  **\u5206\u6790\u7EF4\u5EA6 (dimensions)**:\\n
+        \   *   \u7528\u6237\u6CA1\u6709\u660E\u786E\u8981\u6C42\u6309\u4EC0\u4E48\u7EF4\u5EA6\u62C6\u5206\uFF08\u5982\u6309\u6E20\u9053\u3001\u5730\u533A\u7B49\uFF09\u3002\\n
+        \   *   \u6240\u4EE5 dimensions \u5E94\u8BE5\u662F []\u3002\\n\\n3.  **\u5206\u6790\u8FC7\u6EE4\u6761\u4EF6
+        (filters)**:\\n    *   \u7528\u6237\u63D0\u5230 \\\"\u6D88\u8D39\u8D37\\\"\u3002\\n
+        \   *   \u6839\u636E filters \u53D6\u503C\u4EE3\u7801: product_type: CL=\u6D88\u8D39\u8D37/\u73B0\u91D1\u8D37/\u5C0F\u989D\u6D88\u8D39\u8D37\u3002\\n
+        \   *   \u6240\u4EE5 filters: {\\\"product_type\\\": \\\"CL\\\"}\u3002\\n\\n4.
+        \ **\u5206\u6790\u65F6\u95F4\u8303\u56F4 (time_range) \u548C\u7C92\u5EA6 (granularity)**:\\n
+        \   *   \u7528\u6237\u63D0\u5230 \\\"\u4ECA\u5E74\u4E09\u6708\u4EFD\\\"\u3002\\n
+        \   *   \u5047\u8BBE\u5F53\u524D\u5E74\u4EFD\u662F 2026 \u5E74\uFF08\u6839\u636E
+        prompt \u793A\u4F8B \\\"\u4ECA\u5E74\u4E09\u6708\\\" \u2192 start=2026-03-01,
+        end=2026-03-31\uFF09\u3002\\n    *   \u6240\u4EE5 time_range: {\\\"start\\\":
+        \\\"2026-03-01\\\", \\\"end\\\": \\\"2026-03-31\\\"}\u3002\\n    *   granularity:
+        \\\"month\\\"\u3002\\n\\n5.  **\u6784\u5EFA JSON**:\\n    ```json\\n    {\\n
+        \     \\\"metrics\\\": [\\\"\u4E0D\u826F\u7387\\\"],\\n      \\\"dimensions\\\":
+        [],\\n      \\\"filters\\\": {\\\"product_type\\\": \\\"CL\\\"},\\n      \\\"time_range\\\":
+        {\\\"start\\\": \\\"2026-03-01\\\", \\\"end\\\": \\\"2026-03-31\\\"},\\n      \\\"granularity\\\":
+        \\\"month\\\"\\n    }\\n    ```\\n\\n\u68C0\u67E5\u7EA6\u675F:\\n- \u4E25\u683C\u6309
+        JSON schema \u8F93\u51FA\u3002\\n- filters \u53D6\u503C\u4EE3\u7801\u5FC5\u987B\u7528\u4EE3\u7801
+        (CL)\u3002\\n- \u65F6\u95F4\u63A8\u7406\u7B26\u5408\u793A\u4F8B\u3002\\n-
+        \u6CA1\u6709\u989D\u5916\u6587\u672C\u3002\\n\\n\u4E00\u5207\u5C31\u7EEA\u3002\u8F93\u51FA\u3002
+        \\n\u6CE8\u610F\uFF1Ametrics \u5B57\u6BB5\u53EF\u4EE5\u7528 \\\"\u4E0D\u826F\u7387\\\"
+        \u6216 \\\"M3+ \u903E\u671F\u7387\\\"\uFF0C\u4E3A\u4E86\u51C6\u786E\u6620\u5C04\uFF0C\u7528
+        \\\"\u4E0D\u826F\u7387\\\" \u5373\u53EF\u3002\\ndimensions \u4E3A\u7A7A\u6570\u7EC4\u3002\\nfilters
+        \u4E3A {\\\"product_type\\\": \\\"CL\\\"}\u3002\\ntime_range \u4E3A {\\\"start\\\":
+        \\\"2026-03-01\\\", \\\"end\\\": \\\"2026-03-31\\\"}\u3002\\ngranularity \u4E3A
+        \\\"month\\\"\u3002\\n\u7B26\u5408\u6240\u6709\u8981\u6C42\u3002 \\n\u751F\u6210\u8F93\u51FA\u3002
+        \\n```json\\n{\\n  \\\"metrics\\\": [\\\"\u4E0D\u826F\u7387\\\"],\\n  \\\"dimensions\\\":
+        [],\\n  \\\"filters\\\": {\\n    \\\"product_type\\\": \\\"CL\\\"\\n  },\\n
+        \ \\\"time_range\\\": {\\n    \\\"start\\\": \\\"2026-03-01\\\",\\n    \\\"end\\\":
+        \\\"2026-03-31\\\"\\n  },\\n  \\\"granularity\\\": \\\"month\\\"\\n}\\n```\\n\u68C0\u67E5
+        prompt \u4E2D\u7684\u793A\u4F8B: \\\"\u4ECA\u5E74\u4E09\u6708\\\" \u2192 start=2026-03-01,
+        end=2026-03-31, granularity=month\u3002\u5B8C\u5168\u4E00\u81F4\u3002\\n\u8F93\u51FA\u3002
+        \\n\uFF08\u81EA\u6211\u4FEE\u6B63/\u786E\u8BA4\uFF1Ametrics \u6570\u7EC4\u91CC\u653E
+        \\\"\u4E0D\u826F\u7387\\\" \u6CA1\u95EE\u9898\uFF0C\u56E0\u4E3A prompt \u8BF4
+        \\\"metric label or synonym\\\"\u3002filters \u7684 key \u662F product_type\uFF0Cvalue
+        \u662F CL\u3002\u6CA1\u95EE\u9898\u3002\uFF09 \\n\u6700\u7EC8 JSON \u7ED3\u6784\u6B63\u786E\u3002
+        \\n\u8F93\u51FA\u3002 \\n```json\\n{\\n  \\\"metrics\\\": [\\\"\u4E0D\u826F\u7387\\\"],\\n
+        \ \\\"dimensions\\\": [],\\n  \\\"filters\\\": {\\n    \\\"product_type\\\":
+        \\\"CL\\\"\\n  },\\n  \\\"time_range\\\": {\\n    \\\"start\\\": \\\"2026-03-01\\\",\\n
+        \   \\\"end\\\": \\\"2026-03-31\\\"\\n  },\\n  \\\"granularity\\\": \\\"month\\\"\\n}\\n```\\n\u5B8C\u6210\u3002
+        \\n\uFF08\u6CE8\uFF1A\u4E3A\u4E86\u4FDD\u9669\uFF0Cmetrics \u4E5F\u53EF\u4EE5\u5199
+        \\\"M3+ \u903E\u671F\u7387\\\"\uFF0C\u4F46 \\\"\u4E0D\u826F\u7387\\\" \u662F\u7528\u6237\u539F\u8BCD\uFF0C\u7B26\u5408
+        \\\"label or synonym\\\" \u7684\u8981\u6C42\u3002\u4FDD\u6301\u539F\u8BCD\u5373\u53EF\u3002\uFF09
+        \\n\u8F93\u51FA\u7ED3\u679C\u3002 \\n[Done] \\n```json\\n{\\n  \\\"metrics\\\":
+        [\\\"\u4E0D\u826F\u7387\\\"],\\n  \\\"dimensions\\\": [],\\n  \\\"filters\\\":
+        {\\n    \\\"product_type\\\": \\\"CL\\\"\\n  },\\n  \\\"time_range\\\": {\\n
+        \   \\\"start\\\": \\\"2026-03-01\\\",\\n    \\\"end\\\": \\\"2026-03-31\\\"\\n
+        \ },\\n  \\\"granularity\\\": \\\"month\\\"\\n}\\n```\\n\u68C0\u67E5\u683C\u5F0F\uFF0C\u786E\u4FDD\u6CA1\u6709\u591A\u4F59\u5B57\u7B26\u3002\u7B26\u5408\u3002
+        \\n\u8F93\u51FA\u3002 \\n\uFF08\u601D\u8003\u7ED3\u675F\uFF09\"},\"logprobs\":null}],\"system_fingerprint\":null,\"object\":\"chat.completion\"}"
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=86400
+      Cf-Cache-Status:
+      - DYNAMIC
+      Cf-Ray:
+      - 9f1e23148a61931d-AMS
+      Content-Length:
+      - '4191'
+      Content-Type:
+      - application/json
+      Date:
+      - Sat, 25 Apr 2026 14:46:50 GMT
+      Nel:
+      - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+      Report-To:
+      - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=QRwRJnOMqKGAtB00PMn6EJWRdwymkgBuZtMZG2ixZLXWCKQKvJcbeD%2F5ibzxwBWuf1%2BQ38OSlBBd3WA5%2BfMKJ5rL%2FVrH9buDxGYSCCFwRiVAMs1LZjajlgTyhm8i8xk%3D"}]}'
+      Req-Arrive-Time:
+      - '1777128388473'
+      Req-Cost-Time:
+      - '22239'
+      Resp-Start-Time:
+      - '1777128410713'
+      Server:
+      - cloudflare
+      Set-Cookie:
+      - acw_tc=180db03917771283884733938e2500393cf898bed3c277b1a27f65060396ed;path=/;HttpOnly;Max-Age=1800
+      X-Envoy-Upstream-Service-Time:
+      - '22235'
+      X-New-Api-Version:
+      - v0.11.1-alpha.3
+      X-Oneapi-Request-Id:
+      - 202604251446252513332628268d9d6khvRVZpb
+    status:
+      code: 200
+      message: OK
+- request:
+    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"\u4F60\u5E2E\u7528\u6237\u628A\u53E3\u8BED\u8BCD\u6620\u5C04\u5230
+      certified metric\u3002\u4E25\u683C JSON\u3002\"},{\"role\":\"user\",\"content\":\"\u7528\u6237\u95EE\u7684\u6307\u6807
+      \\\"\u4E0D\u826F\u7387\\\" \u6700\u5339\u914D\u4EE5\u4E0B\u54EA\u4E2A certified
+      metric\uFF1F\\n\\n\u5019\u9009\uFF08\u6309 embedding \u76F8\u4F3C\u5EA6\u6392\u5E8F\uFF09:\\n[{\\\"name\\\":
+      \\\"overdue_rate_m3\\\", \\\"label\\\": \\\"M3+ \u903E\u671F\u7387\\\", \\\"synonyms\\\":
+      [\\\"M3\u903E\u671F\u7387\\\", \\\"M3+\u903E\u671F\u7387\\\", \\\"90+\u903E\u671F\u7387\\\",
+      \\\"90\u5929\u4EE5\u4E0A\u903E\u671F\u7387\\\"]}, {\\\"name\\\": \\\"approval_rate\\\",
+      \\\"label\\\": \\\"\u5BA1\u6279\u901A\u8FC7\u7387\\\", \\\"synonyms\\\": [\\\"\u901A\u8FC7\u7387\\\",
+      \\\"\u5BA1\u6279\u901A\u8FC7\u7387\\\", \\\"\u8FC7\u4EF6\u7387\\\"]}, {\\\"name\\\":
+      \\\"principal_balance\\\", \\\"label\\\": \\\"\u5728\u8D37\u4F59\u989D\\\",
+      \\\"synonyms\\\": [\\\"\u5728\u8D37\u4F59\u989D\\\", \\\"\u672C\u91D1\u4F59\u989D\\\",
+      \\\"\u8D37\u6B3E\u4F59\u989D\\\", \\\"\u5B58\u91CF\u4F59\u989D\\\"]}, {\\\"name\\\":
+      \\\"new_loan_amount\\\", \\\"label\\\": \\\"\u65B0\u589E\u653E\u6B3E\u91D1\u989D\\\",
+      \\\"synonyms\\\": [\\\"\u653E\u6B3E\u989D\\\", \\\"\u65B0\u53D1\u653E\u8D37\u6B3E\\\",
+      \\\"\u653E\u6B3E\u91D1\u989D\\\", \\\"\u65B0\u589E\u653E\u6B3E\\\"]}]\\n\\n\u5224\u65AD\u89C4\u5219:\\n-
+      \u540C\u4E49\u8BCD\u547D\u4E2D\uFF08\u5982\\\"\u4E0D\u826F\u7387\\\"\u2248\\\"\u903E\u671F\u7387\\\"\uFF09\u2192
+      confidence \u2265 0.85\\n- \u8BED\u4E49\u76F8\u8FD1\uFF08\u5982\\\"\u501F\u4E86\u591A\u5C11\u94B1\\\"\u2248\\\"\u653E\u6B3E\u989D\\\"\uFF09\u2192
+      0.6-0.85\\n- \u6A21\u7CCA\u5339\u914D \u2192 0.4-0.6\\n- \u65E0\u6CD5\u5339\u914D
+      \u2192 selected=null, confidence < 0.4\\n\\n\u8F93\u51FA JSON:\\n{\\\"selected\\\":
+      \\\"<metric_name> | null\\\", \\\"confidence\\\": 0.0-1.0, \\\"matched_synonym\\\":
+      \\\"<\u539F\u53E5\u4E2D\u7684\u8BCD>\\\", \\\"reason\\\": \\\"<\u226430 \u5B57>\\\"}\"}],\"model\":\"qwen3.6-plus\",\"response_format\":{\"type\":\"json_object\"},\"temperature\":0.0}"
+    headers:
+      Accept:
+      - application/json
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '1346'
+      Content-Type:
+      - application/json
+      Cookie:
+      - acw_tc=180db03917771283884733938e2500393cf898bed3c277b1a27f65060396ed
+      Host:
+      - api.example.com
+      User-Agent:
+      - AsyncOpenAI/Python 2.32.0
+      X-Stainless-Arch:
+      - arm64
+      X-Stainless-Async:
+      - async:asyncio
+      X-Stainless-Lang:
+      - python
+      X-Stainless-OS:
+      - MacOS
+      X-Stainless-Package-Version:
+      - 2.32.0
+      X-Stainless-Runtime:
+      - CPython
+      X-Stainless-Runtime-Version:
+      - 3.11.15
+      x-stainless-read-timeout:
+      - '30.0'
+      x-stainless-retry-count:
+      - '0'
+    method: POST
+    uri: https://api.example.com/v1/chat/completions
+  response:
+    body:
+      string: "{\"created\":1777128429,\"usage\":{\"completion_tokens\":924,\"prompt_tokens\":355,\"completion_tokens_details\":{\"text_tokens\":924,\"reasoning_tokens\":869},\"prompt_tokens_details\":{\"text_tokens\":355},\"total_tokens\":1279},\"model\":\"qwen3.6-plus\",\"id\":\"chatcmpl-48ec1bc3-000c-95c3-a0db-c5a35aa3e23b\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"selected\\\":
+        \\\"overdue_rate_m3\\\", \\\"confidence\\\": 0.85, \\\"matched_synonym\\\":
+        \\\"\u4E0D\u826F\u7387\\\", \\\"reason\\\": \\\"\u4E0D\u826F\u7387\u901A\u5E38\u630790\u5929\u4EE5\u4E0A\u903E\u671F\uFF0C\u4E0EM3+\u903E\u671F\u7387\u540C\u4E49\\\"}\",\"reasoning_content\":\"\u597D\u7684\uFF0C\u6211\u73B0\u5728\u9700\u8981\u5904\u7406\u7528\u6237\u7684\u95EE\u9898\uFF0C\u5C06\u53E3\u8BED\u8BCD\u201C\u4E0D\u826F\u7387\u201D\u6620\u5C04\u5230\u7ED9\u5B9A\u7684\u8BA4\u8BC1\u6307\u6807\u4E2D\u3002\u9996\u5148\uFF0C\u6211\u8981\u4ED4\u7EC6\u7406\u89E3\u7528\u6237\u63D0\u4F9B\u7684\u5019\u9009\u6307\u6807\u548C\u5224\u65AD\u89C4\u5219\u3002\\n\\n\u7528\u6237\u7ED9\u51FA\u7684\u5019\u9009\u6307\u6807\u6709\u56DB\u4E2A\uFF1Aoverdue_rate_m3\uFF08M3+\u903E\u671F\u7387\uFF09\u3001approval_rate\uFF08\u5BA1\u6279\u901A\u8FC7\u7387\uFF09\u3001principal_balance\uFF08\u5728\u8D37\u4F59\u989D\uFF09\u3001new_loan_amount\uFF08\u65B0\u589E\u653E\u6B3E\u91D1\u989D\uFF09\u3002\u6BCF\u4E2A\u6307\u6807\u90FD\u6709\u5BF9\u5E94\u7684\u540C\u4E49\u8BCD\u5217\u8868\u3002\u7528\u6237\u63D0\u5230\u7684\u201C\u4E0D\u826F\u7387\u201D\u9700\u8981\u4E0E\u8FD9\u4E9B\u6307\u6807\u8FDB\u884C\u5339\u914D\u3002\\n\\n\u6839\u636E\u5224\u65AD\u89C4\u5219\uFF0C\u540C\u4E49\u8BCD\u547D\u4E2D\u7684\u8BDD\u7F6E\u4FE1\u5EA6\u8981\u22650.85\uFF0C\u8BED\u4E49\u76F8\u8FD1\u662F0.6-0.85\uFF0C\u6A21\u7CCA\u5339\u914D0.4-0.6\uFF0C\u65E0\u6CD5\u5339\u914D\u5219\u9009null\u4E14\u7F6E\u4FE1\u5EA6<0.4\u3002\u9996\u5148\uFF0C\u6211\u9700\u8981\u786E\u5B9A\u201C\u4E0D\u826F\u7387\u201D\u662F\u5426\u4E0E\u5019\u9009\u6307\u6807\u4E2D\u7684\u67D0\u4E2A\u540C\u4E49\u8BCD\u76F4\u63A5\u5BF9\u5E94\u3002\u67E5\u770B\u5404\u4E2A\u6307\u6807\u7684\u540C\u4E49\u8BCD\uFF0C\u53D1\u73B0overdue_rate_m3\u7684\u540C\u4E49\u8BCD\u5305\u62EC\u201CM3\u903E\u671F\u7387\u201D\u3001\u201CM3+\u903E\u671F\u7387\u201D\u3001\u201C90+\u903E\u671F\u7387\u201D\u3001\u201C90\u5929\u4EE5\u4E0A\u903E\u671F\u7387\u201D\uFF0C\u800C\u201C\u4E0D\u826F\u7387\u201D\u901A\u5E38\u6307\u7684\u662F\u8D37\u6B3E\u4E2D\u4E0D\u826F\u8D37\u6B3E\u7684\u6BD4\u4F8B\uFF0C\u901A\u5E38\u4E0E\u903E\u671F\u76F8\u5173\uFF0C\u5C24\u5176\u662F\u8F83\u957F\u65F6\u95F4\u7684\u903E\u671F\uFF0C\u6BD4\u598290\u5929\u4EE5\u4E0A\u3002\u56E0\u6B64\uFF0C\u201C\u4E0D\u826F\u7387\u201D\u53EF\u80FD\u4E0Eoverdue_rate_m3\u76F8\u5173\uFF0C\u4F46\u9700\u8981\u786E\u8BA4\u662F\u5426\u5C5E\u4E8E\u540C\u4E49\u8BCD\u547D\u4E2D\u3002\\n\\n\u4E0D\u8FC7\uFF0C\u4E25\u683C\u6765\u8BF4\uFF0C\u201C\u4E0D\u826F\u7387\u201D\u548C\u201C\u903E\u671F\u7387\u201D\u5728\u91D1\u878D\u9886\u57DF\u6709\u65F6\u4F1A\u88AB\u533A\u5206\uFF0C\u4E0D\u826F\u7387\u53EF\u80FD\u66F4\u4E25\u683C\uFF0C\u6307\u5DF2\u7ECF\u786E\u8BA4\u4E3A\u4E0D\u826F\u7684\u8D37\u6B3E\uFF0C\u800C\u903E\u671F\u7387\u53EF\u80FD\u5305\u62EC\u6240\u6709\u903E\u671F\u7684\u60C5\u51B5\u3002\u4F46\u6839\u636E\u7528\u6237\u63D0\u4F9B\u7684\u540C\u4E49\u8BCD\uFF0Coverdue_rate_m3\u7684\u540C\u4E49\u8BCD\u4E2D\u6709\u201C90+\u903E\u671F\u7387\u201D\uFF0C\u8FD9\u901A\u5E38\u4E0E\u4E0D\u826F\u7387\u76F8\u5173\uFF0C\u56E0\u4E3A\u8D85\u8FC790\u5929\u7684\u903E\u671F\u901A\u5E38\u4F1A\u88AB\u5F52\u7C7B\u4E3A\u4E0D\u826F\u3002\u56E0\u6B64\uFF0C\u8FD9\u91CC\u53EF\u80FD\u5B58\u5728\u540C\u4E49\u8BCD\u7684\u8FD1\u4F3C\u5339\u914D\uFF0C\u4F46\u7528\u6237\u63D0\u4F9B\u7684\u540C\u4E49\u8BCD\u5217\u8868\u4E2D\u5E76\u6CA1\u6709\u76F4\u63A5\u5305\u542B\u201C\u4E0D\u826F\u7387\u201D\uFF0C\u6240\u4EE5\u53EF\u80FD\u9700\u8981\u5224\u65AD\u662F\u5426\u5C5E\u4E8E\u8BED\u4E49\u76F8\u8FD1\u3002\\n\\n\u6839\u636E\u89C4\u5219\uFF0C\u540C\u4E49\u8BCD\u547D\u4E2D\u9700\u8981\u76F4\u63A5\u5339\u914D\uFF0C\u800C\u8FD9\u91CC\u201C\u4E0D\u826F\u7387\u201D\u5E76\u672A\u51FA\u73B0\u5728\u4EFB\u4F55\u540C\u4E49\u8BCD\u5217\u8868\u4E2D\uFF0C\u6240\u4EE5\u53EF\u80FD\u5C5E\u4E8E\u8BED\u4E49\u76F8\u8FD1\u7684\u60C5\u51B5\u3002\u4F8B\u5982\uFF0C\u201C\u4E0D\u826F\u7387\u201D\u548C\u201C\u903E\u671F\u7387\u201D\u5728\u8BED\u4E49\u4E0A\u76F8\u5173\uFF0C\u4F46\u5E76\u975E\u5B8C\u5168\u540C\u4E49\u3002\u56E0\u6B64\uFF0C\u7F6E\u4FE1\u5EA6\u53EF\u80FD\u57280.6-0.85\u4E4B\u95F4\u3002\u4F46\u7528\u6237\u63D0\u4F9B\u7684\u793A\u4F8B\u4E2D\uFF0C\u540C\u4E49\u8BCD\u547D\u4E2D\u5982\u201C\u4E0D\u826F\u7387\u201D\u2248\u201C\u903E\u671F\u7387\u201D\u5219\u7F6E\u4FE1\u5EA6\u22650.85\uFF0C\u8FD9\u53EF\u80FD\u610F\u5473\u7740\u5982\u679C\u7528\u6237\u8BA4\u4E3A\u201C\u4E0D\u826F\u7387\u201D\u548C\u201C\u903E\u671F\u7387\u201D\u662F\u540C\u4E49\u8BCD\uFF0C\u90A3\u4E48\u53EF\u4EE5\u7ED9\u4E88\u9AD8\u7F6E\u4FE1\u5EA6\u3002\u4F46\u9700\u8981\u770B\u5019\u9009\u6307\u6807\u4E2D\u662F\u5426\u6709\u76F4\u63A5\u5BF9\u5E94\u7684\u540C\u4E49\u8BCD\u3002\\n\\n\u68C0\u67E5\u5019\u9009\u6307\u6807\uFF0Coverdue_rate_m3\u7684\u540C\u4E49\u8BCD\u4E2D\u6CA1\u6709\u201C\u4E0D\u826F\u7387\u201D\uFF0C\u4F46\u53EF\u80FD\u6709\u8BED\u4E49\u4E0A\u7684\u5173\u8054\u3002\u56E0\u6B64\uFF0C\u53EF\u80FD\u5C5E\u4E8E\u8BED\u4E49\u76F8\u8FD1\uFF0C\u7F6E\u4FE1\u5EA6\u57280.6-0.85\u4E4B\u95F4\u3002\u4F46\u7528\u6237\u793A\u4F8B\u4E2D\u7684\u89C4\u5219\u63D0\u5230\u201C\u540C\u4E49\u8BCD\u547D\u4E2D\uFF08\u5982\\\"\u4E0D\u826F\u7387\\\"\u2248\\\"\u903E\u671F\u7387\\\"\uFF09\u2192
+        confidence \u2265 0.85\u201D\uFF0C\u8FD9\u53EF\u80FD\u610F\u5473\u7740\u5982\u679C\u7528\u6237\u8BA4\u4E3A\u8FD9\u4E24\u4E2A\u8BCD\u662F\u540C\u4E49\u8BCD\uFF0C\u5373\u4F7F\u4E0D\u5728\u540C\u4E49\u8BCD\u5217\u8868\u4E2D\uFF0C\u4E5F\u53EF\u4EE5\u7ED9\u4E88\u9AD8\u7F6E\u4FE1\u5EA6\u3002\u4F46\u6839\u636E\u63D0\u4F9B\u7684\u5019\u9009\u6307\u6807\uFF0Coverdue_rate_m3\u7684\u540C\u4E49\u8BCD\u4E2D\u6CA1\u6709\u201C\u4E0D\u826F\u7387\u201D\uFF0C\u6240\u4EE5\u53EF\u80FD\u9700\u8981\u8FDB\u4E00\u6B65\u5206\u6790\u3002\\n\\n\u6216\u8005\uFF0C\u53EF\u80FD\u7528\u6237\u5E0C\u671B\u5C06\u201C\u4E0D\u826F\u7387\u201D\u6620\u5C04\u5230overdue_rate_m3\uFF0C\u56E0\u4E3A\u4E24\u8005\u90FD\u6D89\u53CA\u903E\u671F\u60C5\u51B5\uFF0C\u5C24\u5176\u662F\u957F\u671F\u903E\u671F\u3002\u56E0\u6B64\uFF0C\u5C3D\u7BA1\u540C\u4E49\u8BCD\u5217\u8868\u4E2D\u6CA1\u6709\u76F4\u63A5\u5339\u914D\uFF0C\u4F46\u8BED\u4E49\u76F8\u8FD1\uFF0C\u7F6E\u4FE1\u5EA6\u53EF\u80FD\u57280.7\u5DE6\u53F3\u3002\u4F46\u6839\u636E\u7528\u6237\u793A\u4F8B\u4E2D\u7684\u89C4\u5219\uFF0C\u5982\u679C\u540C\u4E49\u8BCD\u547D\u4E2D\u5219\u22650.85\uFF0C\u5426\u5219\u8BED\u4E49\u76F8\u8FD1\u662F0.6-0.85\u3002\u8FD9\u91CC\u53EF\u80FD\u9700\u8981\u5224\u65AD\u662F\u5426\u5C5E\u4E8E\u540C\u4E49\u8BCD\u547D\u4E2D\u8FD8\u662F\u8BED\u4E49\u76F8\u8FD1\u3002\\n\\n\u53EF\u80FD\u7528\u6237\u8BA4\u4E3A\u201C\u4E0D\u826F\u7387\u201D\u548C\u201C\u903E\u671F\u7387\u201D\u662F\u540C\u4E49\u8BCD\uFF0C\u56E0\u6B64\u5373\u4F7F\u5019\u9009\u6307\u6807\u4E2D\u7684\u540C\u4E49\u8BCD\u6CA1\u6709\u76F4\u63A5\u5217\u51FA\uFF0C\u4F46\u6839\u636E\u89C4\u5219\uFF0C\u53EF\u4EE5\u89C6\u4E3A\u540C\u4E49\u8BCD\u547D\u4E2D\uFF0C\u7ED9\u4E88\u9AD8\u7F6E\u4FE1\u5EA6\u3002\u4F46\u9700\u8981\u786E\u8BA4\u5019\u9009\u6307\u6807\u4E2D\u662F\u5426\u6709\u5BF9\u5E94\u7684\u540C\u4E49\u8BCD\u3002\u4F8B\u5982\uFF0Coverdue_rate_m3\u7684\u540C\u4E49\u8BCD\u4E2D\u6709\u201C90+\u903E\u671F\u7387\u201D\uFF0C\u800C\u4E0D\u826F\u7387\u901A\u5E38\u630790\u5929\u4EE5\u4E0A\u7684\u903E\u671F\uFF0C\u56E0\u6B64\u53EF\u80FD\u89C6\u4E3A\u540C\u4E49\u8BCD\uFF0C\u7F6E\u4FE1\u5EA6\u22650.85\u3002\\n\\n\u56E0\u6B64\uFF0C\u6700\u7EC8\u9009\u62E9overdue_rate_m3\uFF0C\u7F6E\u4FE1\u5EA60.85\uFF0C\u5339\u914D\u7684\u540C\u4E49\u8BCD\u662F\u201C\u4E0D\u826F\u7387\u201D\uFF0C\u7406\u7531\u53EF\u80FD\u662F\u201C\u4E0D\u826F\u7387\u901A\u5E38\u630790\u5929\u4EE5\u4E0A\u903E\u671F\uFF0C\u4E0EM3+\u903E\u671F\u7387\u540C\u4E49\u201D\u3002\"},\"logprobs\":null}],\"system_fingerprint\":null,\"object\":\"chat.completion\"}"
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=86400
+      Cf-Cache-Status:
+      - DYNAMIC
+      Cf-Ray:
+      - 9f1e23bb7e50931d-AMS
+      Content-Length:
+      - '4484'
+      Content-Type:
+      - application/json
+      Date:
+      - Sat, 25 Apr 2026 14:47:08 GMT
+      Nel:
+      - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+      Report-To:
+      - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=l%2BfmzSQTEMx9qGk22QIl2N%2Fa2PU9%2FpM4mf8JbpRnLvAM4y%2BtFi9EF0JxxR%2FvgAokS%2BYtnOYFK5jVvho1LEqZw2A0BQ2NAsF56hyaPh%2FCd%2Ffmw8Oqt7SoZ3ijmZ37uM8%3D"}]}'
+      Req-Arrive-Time:
+      - '1777128411608'
+      Req-Cost-Time:
+      - '17113'
+      Resp-Start-Time:
+      - '1777128428721'
+      Server:
+      - cloudflare
+      Set-Cookie:
+      - acw_tc=180db03917771284116084665e2500be0c5d6c9bcab397e009c115dfdcc2dc;path=/;HttpOnly;Max-Age=1800
+      X-Envoy-Upstream-Service-Time:
+      - '17108'
+      X-New-Api-Version:
+      - v0.11.1-alpha.3
+      X-Oneapi-Request-Id:
+      - 202604251446515480429928268d9d6A1NGW3NK
+    status:
+      code: 200
+      message: OK
+version: 1
