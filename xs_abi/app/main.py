@@ -1,0 +1,76 @@
+"""NiceGUI 主入口. 三栏布局 + 反应式状态绑定."""
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+from nicegui import ui
+
+from xs_abi.app.api import StateUpdate, run_query
+from xs_abi.app.components.empty_state import empty_state
+from xs_abi.app.components.result_view import result_view
+from xs_abi.app.components.sidebar_left import sidebar_left
+from xs_abi.app.components.sidebar_right import sidebar_right
+from xs_abi.app.state import AppState
+from xs_abi.app.theme import COLORS
+
+
+def _build_page() -> None:
+    """每次 @ui.page("/") 触发：构建独立的 AppState + UI."""
+    state = AppState()
+    db_path = Path("duckdb/xs_abi.duckdb")
+
+    async def handle_submit(query: str) -> None:
+        state.start_query(query)
+        _refresh()
+        async for update in run_query(query, db_path=db_path):
+            if update.kind == "agent_completed":
+                state.append_agent_step(update.payload)
+                _refresh()
+            elif update.kind == "final_result":
+                state.finish_query(update.payload)
+                _refresh()
+            elif update.kind == "error":
+                state.fail_query(str(update.payload))
+                _refresh()
+                break
+
+    def on_submit(query: str) -> None:
+        asyncio.create_task(handle_submit(query))
+
+    main_container = ui.row().classes("w-screen h-screen gap-0").style(
+        f"background: {COLORS['bg']}; overflow: hidden;"
+    )
+
+    def _refresh() -> None:
+        """重新渲染整个页面（Phase 2 简化做法）."""
+        main_container.clear()
+        with main_container:
+            sidebar_left(state, on_submit)
+            with ui.column().classes("flex-1 h-full overflow-auto").style(
+                "min-width: 0;"  # critical for flex children to shrink
+            ):
+                if state.is_loading:
+                    with ui.column().classes(
+                        "w-full h-full items-center justify-center gap-2"
+                    ):
+                        ui.spinner(size="32px")
+                        ui.label("正在生成...").style(
+                            f"font-size: 13px; color: {COLORS['text_dim']};"
+                        )
+                elif state.result is not None:
+                    result_view(state)
+                else:
+                    empty_state(on_submit)
+            sidebar_right(state)
+
+    _refresh()
+
+
+@ui.page("/")
+def index() -> None:
+    _build_page()
+
+
+def run(host: str = "127.0.0.1", port: int = 8080, reload: bool = False) -> None:
+    ui.run(host=host, port=port, title="XS_ABI 智能问数", reload=reload, show=False)
