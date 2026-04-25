@@ -1,0 +1,46 @@
+"""全局应用状态. NiceGUI 的 binding 层会订阅这些字段以反应式刷新 UI."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Optional
+
+from xs_abi.app.api import AgentStep, QueryResult
+
+
+_HISTORY_MAX = 5
+
+
+@dataclass
+class AppState:
+    current_query: str = ""
+    history: list[str] = field(default_factory=list)
+    agent_steps: list[AgentStep] = field(default_factory=list)
+    result: Optional[QueryResult] = None
+    is_loading: bool = False
+    expanded_step: Optional[str] = None  # 当前展开的 agent step name
+
+    def start_query(self, query: str) -> None:
+        self.current_query = query
+        self.agent_steps = []
+        self.result = None
+        self.is_loading = True
+        self.expanded_step = None
+
+    def append_agent_step(self, step: AgentStep) -> None:
+        # 同名步骤覆盖（避免 started + completed 重复）
+        for i, existing in enumerate(self.agent_steps):
+            if existing.name == step.name:
+                self.agent_steps[i] = step
+                return
+        self.agent_steps.append(step)
+
+    def finish_query(self, result: QueryResult) -> None:
+        self.result = result
+        self.is_loading = False
+        if self.current_query and self.current_query not in self.history:
+            self.history.append(self.current_query)
+            self.history = self.history[-_HISTORY_MAX:]
+
+    def fail_query(self, error: str) -> None:
+        self.is_loading = False
+        # Phase 3 加 failure_state 字段
