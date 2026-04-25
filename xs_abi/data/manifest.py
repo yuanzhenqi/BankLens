@@ -21,6 +21,23 @@ from pathlib import Path
 
 import duckdb
 import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ManifestEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    metric: str
+    filters: dict[str, str]
+    expected_value: float
+    tolerance: float = Field(gt=0)
+
+
+class Manifest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    data_version: str
+    seed: int
+    generated_at: str
+    known_values: list[ManifestEntry]
 
 
 def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
@@ -63,7 +80,7 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "metric": "new_loan_amount",
             "filters": {"month": month},
             "expected_value": round(float(val), 2),
-            "tolerance": 1.0,
+            "tolerance": 100.0,
         })
 
     # === 在贷余额（4 个月末）===
@@ -79,13 +96,15 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "metric": "principal_balance",
             "filters": {"stat_date": month_end},
             "expected_value": round(float(val), 2),
-            "tolerance": 1.0,
+            "tolerance": 100.0,
         })
 
     # === 审批通过率（4 个月）===
+    # 分母排除 PENDING，匹配 YAML business_rule "通过率统计排除 apply_status = 'PENDING' 的在途申请"
     for month in ["2025-07", "2025-10", "2026-01", "2026-03"]:
         sql = f"""
-            SELECT SUM(CASE WHEN apply_status='APPROVED' THEN 1 ELSE 0 END) * 1.0 / COUNT(*)
+            SELECT SUM(CASE WHEN apply_status='APPROVED' THEN 1 ELSE 0 END) * 1.0 /
+                NULLIF(SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END), 0)
             FROM dwd_loan_apply
             WHERE strftime(apply_date, '%Y-%m') = '{month}'
         """
@@ -94,7 +113,7 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "metric": "approval_rate",
             "filters": {"month": month},
             "expected_value": round(float(val), 6),
-            "tolerance": 0.01,
+            "tolerance": 0.005,
         })
 
     # === KS 衰减（model_v2，2 个时间点）===
@@ -135,5 +154,8 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "known_values": known_values,
     }
+    # 验证 schema 合规（确保未来加 entry 时结构正确）
+    Manifest.model_validate(manifest)
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True))

@@ -69,3 +69,52 @@ def test_manifest_includes_all_metrics_categories(built_db: Path, tmp_path: Path
         "collection_recovery_rate",
     }
     assert expected.issubset(metrics), f"missing: {expected - metrics}"
+
+
+import math
+
+
+def test_manifest_every_entry_has_required_keys(built_db: Path, tmp_path: Path):
+    """所有 known_values 条目必须有 4 个 key."""
+    manifest_path = tmp_path / "manifest.yml"
+    generate_manifest(db_path=built_db, output_path=manifest_path, seed=42)
+    data = yaml.safe_load(manifest_path.read_text())
+    required = {"metric", "filters", "expected_value", "tolerance"}
+    for kv in data["known_values"]:
+        assert set(kv.keys()) == required, f"entry malformed: {kv}"
+        assert kv["tolerance"] > 0
+        assert math.isfinite(kv["expected_value"])
+
+
+def test_manifest_generated_at_is_iso_format(built_db: Path, tmp_path: Path):
+    """generated_at 必须是 ISO-8601 时间戳."""
+    from datetime import datetime
+    manifest_path = tmp_path / "manifest.yml"
+    generate_manifest(db_path=built_db, output_path=manifest_path, seed=42)
+    data = yaml.safe_load(manifest_path.read_text())
+    parsed = datetime.fromisoformat(data["generated_at"])
+    assert parsed.year >= 2026
+
+
+def test_manifest_invalid_entry_rejected_by_schema(tmp_path: Path):
+    """Pydantic schema 应在内部 validate 时拦截非法条目."""
+    from xs_abi.data.manifest import Manifest
+    from pydantic import ValidationError
+    bad = {
+        "data_version": "1.0.0",
+        "seed": 42,
+        "generated_at": "2026-04-25T00:00:00+00:00",
+        "known_values": [
+            {"metric": "x", "filters": {}, "expected_value": 0.5},  # 缺 tolerance
+        ],
+    }
+    with pytest.raises(ValidationError):
+        Manifest.model_validate(bad)
+
+
+def test_manifest_negative_tolerance_rejected(tmp_path: Path):
+    """tolerance 必须 > 0."""
+    from xs_abi.data.manifest import ManifestEntry
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        ManifestEntry(metric="x", filters={}, expected_value=0.5, tolerance=-0.001)
