@@ -1,0 +1,9 @@
+基于以下查询结果选最合适的图表类型。
+
+用户原问: {{ user_query }}
+列名: {{ columns_json }}
+前 5 行: {{ rows_preview_json }}
+
+候选: kpi（单值卡片）/ line（折线，时间序列）/ bar（柱状，分类对比）/ table（表格兜底）
+
+输出 JSON: {"chart_type": "kpi" | "line" | "bar" | "table", "reason": "<≤20 字>"}

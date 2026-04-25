@@ -1,0 +1,13 @@
+用户问的指标 "{{ user_term }}" 最匹配以下哪个 certified metric？
+
+候选（按 embedding 相似度排序）:
+{{ candidates_json }}
+
+判断规则:
+- 同义词命中（如"不良率"≈"逾期率"）→ confidence ≥ 0.85
+- 语义相近（如"借了多少钱"≈"放款额"）→ 0.6-0.85
+- 模糊匹配 → 0.4-0.6
+- 无法匹配 → selected=null, confidence < 0.4
+
+输出 JSON:
+{"selected": "<metric_name> | null", "confidence": 0.0-1.0, "matched_synonym": "<原句中的词>", "reason": "<≤30 字>"}
