@@ -87,3 +87,38 @@ def test_compose_a_unknown_metric_falls_back_to_c():
                           matched_synonym="未知", reason="")]
     with pytest.raises(KeyError):
         compose_a(intent, linked)
+
+
+# ===== Path C =====
+
+@pytest.mark.asyncio
+async def test_compose_c_calls_llm_with_schema_and_query():
+    mock = MockLLMClient(json_responses=[
+        _ComposerCMockResp(
+            sql="SELECT COUNT(*) AS n FROM dws_loan_daily_snapshot WHERE loan_status='NORMAL'",
+            rationale="未治理 — LLM 自由生成",
+        ),
+    ])
+    intent = ParsedIntent(metrics=["客户数"])
+    sql, rationale = await compose_c(intent, "30 岁以下客户多少", llm=mock)
+    assert "SELECT" in sql
+    assert "未治理" in rationale or "LLM" in rationale
+    # prompt 含 schema 和原 query
+    assert "30 岁以下客户多少" in mock.calls[0]["user"]
+    assert "dws_loan_daily_snapshot" in mock.calls[0]["user"]
+
+
+@pytest.mark.asyncio
+async def test_compose_c_uses_few_shot_examples():
+    mock = MockLLMClient(json_responses=[
+        _ComposerCMockResp(sql="SELECT 1", rationale="ok"),
+    ])
+    await compose_c(ParsedIntent(metrics=["客户数"]), "客户多少", llm=mock)
+    user_prompt = mock.calls[0]["user"]
+    # few_shot_examples 至少含 1 个示例 SQL（如 SUM(loan_amount)）
+    assert "SUM" in user_prompt or "COUNT" in user_prompt
+
+
+class _ComposerCMockResp(BaseModel):
+    sql: str
+    rationale: str
