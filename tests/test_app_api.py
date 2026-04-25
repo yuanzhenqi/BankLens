@@ -31,7 +31,7 @@ async def test_run_query_m3_trend_yields_agent_steps(built_db):
         updates.append(update)
     # 至少 7 步 agent + 1 final
     agent_kinds = [u.kind for u in updates if u.kind == "agent_completed"]
-    assert len(agent_kinds) >= 7
+    assert len(agent_kinds) == 7
     finals = [u for u in updates if u.kind == "final_result"]
     assert len(finals) == 1
     result: QueryResult = finals[0].payload
@@ -76,3 +76,42 @@ def test_agent_step_dataclass_fields():
     assert step.name == "Planner"
     assert step.duration_ms == 120
     assert step.status == "success"
+
+
+@pytest.mark.asyncio
+async def test_run_query_emits_error_on_db_failure(tmp_path):
+    """不存在的 DuckDB 文件应产生 error StateUpdate 而非 unhandled exception."""
+    bad_db = tmp_path / "nonexistent.duckdb"
+    updates = [u async for u in run_query("M3+ 逾期率", db_path=bad_db)]
+    error_updates = [u for u in updates if u.kind == "error"]
+    assert len(error_updates) == 1
+    failed_steps = [
+        u for u in updates
+        if u.kind == "agent_completed"
+        and u.payload.name == "Executor"
+        and u.payload.status == "failed"
+    ]
+    assert len(failed_steps) == 1
+
+
+@pytest.mark.asyncio
+async def test_run_query_path_a_for_certified(built_db):
+    """通过率 query 应得到 path='A'."""
+    updates = [u async for u in run_query("审批通过率", db_path=built_db)]
+    finals = [u for u in updates if u.kind == "final_result"]
+    assert len(finals) == 1
+    assert finals[0].payload.path == "A"
+    assert finals[0].payload.certified is True
+    assert finals[0].payload.metric == "approval_rate"
+
+
+@pytest.mark.asyncio
+async def test_run_query_emits_exactly_seven_agents(built_db):
+    """应严格 7 步 agent_completed (Planner ... Viz Picker)."""
+    updates = [u async for u in run_query("消费贷 M3+ 趋势", db_path=built_db)]
+    agent_completed = [u for u in updates if u.kind == "agent_completed"]
+    assert len(agent_completed) == 7
+    expected = ["Planner", "Entity Linker", "Value Linker",
+                "SQL Composer", "Validator", "Executor", "Viz Picker"]
+    actual = [u.payload.name for u in agent_completed]
+    assert actual == expected

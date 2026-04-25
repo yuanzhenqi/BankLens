@@ -13,6 +13,7 @@ from typing import AsyncIterator, Literal, Optional
 
 import duckdb
 
+from xs_abi.data.metric_sql import METRIC_SQL
 from xs_abi.semantic.loader import load_directory
 
 
@@ -46,50 +47,39 @@ class StateUpdate:
     payload: object = None
 
 
-# ============== SQL templates (overridden per pattern) ==============
-
-def _m3_trend_sql(filters: dict) -> str:
-    product_clause = (
-        f" AND product_type = '{filters['product_type']}'" if "product_type" in filters else ""
-    )
-    return f"""
-        SELECT stat_date,
-               SUM(CASE WHEN overdue_days >= 90 THEN principal_balance ELSE 0 END)
-               / NULLIF(SUM(principal_balance), 0) AS overdue_rate_m3
-        FROM dws_loan_daily_snapshot
-        WHERE loan_status IN ('NORMAL','OVERDUE'){product_clause}
-        GROUP BY stat_date
-        ORDER BY stat_date
-    """
-
-
-def _principal_balance_sql(filters: dict) -> str:
-    return """
-        SELECT SUM(principal_balance) AS principal_balance
-        FROM dws_loan_daily_snapshot
-        WHERE stat_date = (SELECT MAX(stat_date) FROM dws_loan_daily_snapshot)
-          AND loan_status IN ('NORMAL','OVERDUE')
-    """
-
-
 # ============== Pattern matching ==============
 
+# Each pattern has either `sql_fn` (custom inline) or `use_metric_sql=True`.
 _PATTERNS = [
     {
-        "regex": re.compile(r"(M3\+?|逾期率|消费贷.*?(率|趋势))", re.IGNORECASE),
+        "regex": re.compile(r"(M3\+?|消费贷.*?(逾期率|趋势))", re.IGNORECASE),
         "metric": "overdue_rate_m3",
         "label": "M3+ 逾期率",
         "filters": {"product_type": "CL"},
         "chart_type": "line",
-        "sql_fn": _m3_trend_sql,
+        # M3+ trend SQL: custom GROUP BY stat_date because METRIC_SQL["overdue_rate_m3"]
+        # returns scalar per-day, but UI line chart needs (date, rate) pairs.
+        # Until Phase 3 adds time-series templates to metric_sql.py, this stays inline.
+        "sql_fn": lambda f: f"""
+            SELECT
+                strftime(stat_date, '%Y-%m') AS month,
+                SUM(CASE WHEN overdue_days >= 90 THEN principal_balance ELSE 0 END)
+                / NULLIF(SUM(principal_balance), 0) AS overdue_rate_m3
+            FROM dws_loan_daily_snapshot
+            WHERE loan_status IN ('NORMAL', 'OVERDUE')
+              AND product_type = '{f["product_type"]}'
+              AND stat_date BETWEEN DATE '2025-04-01' AND DATE '2026-03-31'
+            GROUP BY 1
+            ORDER BY 1
+        """,
     },
     {
         "regex": re.compile(r"(在贷|余额|principal)", re.IGNORECASE),
         "metric": "principal_balance",
         "label": "在贷余额",
-        "filters": {},
+        "filters": {"stat_date": "2026-03-31"},
         "chart_type": "kpi",
-        "sql_fn": _principal_balance_sql,
+        "use_metric_sql": True,  # delegate to METRIC_SQL["principal_balance"]
     },
     {
         "regex": re.compile(r"(通过率|审批|approval)", re.IGNORECASE),
@@ -97,13 +87,7 @@ _PATTERNS = [
         "label": "审批通过率",
         "filters": {"month": "2026-03"},
         "chart_type": "kpi",
-        "sql_fn": lambda f: f"""
-            SELECT SUM(CASE WHEN apply_status='APPROVED' THEN 1 ELSE 0 END) * 1.0 /
-                   NULLIF(SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END), 0)
-                   AS approval_rate
-            FROM dwd_loan_apply
-            WHERE strftime(apply_date, '%Y-%m') = '{f["month"]}'
-        """,
+        "use_metric_sql": True,  # delegate to METRIC_SQL["approval_rate"]
     },
 ]
 
@@ -158,10 +142,12 @@ async def run_query(
     yield StateUpdate(kind="agent_started", agent="SQL Composer")
     await asyncio.sleep(0.05)
     if matched:
-        sql = matched["sql_fn"](matched["filters"]).strip()
+        if matched.get("use_metric_sql"):
+            sql = METRIC_SQL[matched["metric"]](matched["filters"]).strip()
+        else:
+            sql = matched["sql_fn"](matched["filters"]).strip()
         composer_summary = f"{path} 路径 · 模板组装"
     else:
-        # C 路径兜底
         sql = "SELECT COUNT(*) AS row_count FROM dws_loan_daily_snapshot LIMIT 1"
         composer_summary = "C 路径 · LLM 自由生成（mock）"
     yield StateUpdate(
@@ -180,11 +166,16 @@ async def run_query(
 
     # Step 6: Executor
     yield StateUpdate(kind="agent_started", agent="Executor")
-    con = duckdb.connect(str(db_path), read_only=True)
     try:
-        df = con.execute(sql).fetchdf()
-    finally:
-        con.close()
+        with duckdb.connect(str(db_path), read_only=True) as con:
+            df = con.execute(sql).fetchdf()
+    except Exception as e:
+        yield StateUpdate(
+            kind="agent_completed", agent="Executor",
+            payload=AgentStep("Executor", 0, "failed", f"DuckDB error: {e}"),
+        )
+        yield StateUpdate(kind="error", payload=str(e))
+        return
     columns = list(df.columns)
     rows = df.values.tolist()
     yield StateUpdate(
