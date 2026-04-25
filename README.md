@@ -233,7 +233,69 @@ xs_abi/app/
     └── result_view.py   # 主区 Tab 容器
 ```
 
+## Phase 3 — 真 LLM + LangGraph
+
+### 配置 LLM 与 Embedding
+
+复制 `.env.example` 为 `.env`，填入 OpenAI 兼容协议的 API（DeepSeek / Kimi / OpenAI / Qwen / 内部网关皆可）：
+
+```bash
+cp .env.example .env
+# 编辑 .env：
+#   LLM_BASE_URL=https://api.deepseek.com/v1
+#   LLM_API_KEY=sk-xxx
+#   LLM_MODEL=deepseek-chat
+```
+
+### bge-m3 离线模型（首次启动 ~1.3GB 下载）
+
+Embedding 模型默认 `BAAI/bge-m3`（中文 SOTA），首次启动 sentence-transformers 自动从 HuggingFace 下载到 `~/.cache/huggingface/`。
+
+如内网无法访问 HuggingFace：
+
+```bash
+# 在有网机器上预下载
+python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-m3')"
+# 把 ~/.cache/huggingface/hub/models--BAAI--bge-m3/ 拷到目标机
+```
+
+### 启动
+
+```bash
+xs-abi build         # 生成 mock DuckDB（约 30s）
+xs-abi web --port 8080
+```
+
+打开 `http://localhost:8080`，输入"今年三月份消费贷的不良率"试一下。前 1 次 query 会等 ~5s（bge-m3 加载到内存），之后 P50 ≤ 5s。
+
+### 测试模式
+
+| 命令 | 用途 |
+|---|---|
+| `pytest` | 默认全 mock，秒级跑全套 |
+| `pytest -m slow` | 真 bge-m3 加载（首次 1.3GB 下载） |
+| `pytest -m llm_real` | vcr cassette 重放（需要 `tests/cassettes/`） |
+| `VCR_RECORD_MODE=all pytest -m llm_real` | 用真 LLM API 重新录 cassette（要花钱） |
+
+### Phase 3 已实现 / 未实现
+
+✅ Phase 3 范围（"B 标准版"）：
+- Planner / Entity Linker / SQL Composer (A 模板/C LLM) / Viz Picker — 4 个真 LLM agent
+- LangGraph 状态机 + `astream_events` 流式
+- ChromaDB 向量库 + bge-m3 embedding
+- A 路径走 YAML 模板（无 LLM，100% 准确）；C 路径 LLM 自由生成
+
+⏳ 留 Phase 4：
+- Validator（sqlglot AST + EXPLAIN 4 层校验）/ Refiner（3 轮 retry）/ Critic
+- Clarifier 反问 / Value Linker 独立 agent
+- Golden SQL 库分层检索 / Benchmark 30 题评测集
+
+详见 [`docs/superpowers/specs/2026-04-25-xs-abi-phase3-llm-design.md`](docs/superpowers/specs/2026-04-25-xs-abi-phase3-llm-design.md)。
+
 ## 设计与实施文档
 
 - 设计稿：[`docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md`](docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md) — 完整 12 节系统架构（4 层架构 / 9 Agent + Orchestrator / 语义层 / 准确度工程 / 造数 / 沙箱 / 6 周里程碑 / 风险 / 决策摘要）
 - Phase 1 实施计划：[`docs/superpowers/plans/2026-04-23-phase1-foundation-data.md`](docs/superpowers/plans/2026-04-23-phase1-foundation-data.md) — 18 任务的 TDD 步骤
+- Phase 2 实施计划：[`docs/superpowers/plans/2026-04-25-phase2-frontend.md`](docs/superpowers/plans/2026-04-25-phase2-frontend.md)
+- Phase 3 实施计划：[`docs/superpowers/plans/2026-04-25-phase3-llm-langgraph.md`](docs/superpowers/plans/2026-04-25-phase3-llm-langgraph.md)
+- Phase 3 UAT 记录：[`docs/superpowers/notes/2026-04-25-phase3-uat.md`](docs/superpowers/notes/2026-04-25-phase3-uat.md)
