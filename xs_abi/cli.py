@@ -59,5 +59,22 @@ def data_build(
     typer.secho(f"✓ 完成: {output}", fg=typer.colors.GREEN)
 
 
+@data_app.command("verify")
+def data_verify(
+    db: Path = typer.Option(Path("duckdb/xs_abi.duckdb"), help="DuckDB 路径"),
+    manifest: Path = typer.Option(Path("data/ground_truth/manifest.yml"), help="Manifest 路径"),
+) -> None:
+    """用 Manifest 做回归验收: 重跑每个 metric 的 SQL，对比 expected ± tolerance."""
+    from xs_abi.data.verify import run_verification
+    r = run_verification(db, manifest)
+    if r.failed == 0:
+        typer.secho(f"✓ 全部通过: {r.passed}/{r.total}", fg=typer.colors.GREEN)
+        raise typer.Exit(0)
+    typer.secho(f"✗ 失败 {r.failed}/{r.total}", fg=typer.colors.RED)
+    for f in r.failures:
+        typer.echo(f"  - {f}")
+    raise typer.Exit(1)
+
+
 if __name__ == "__main__":
     app()
