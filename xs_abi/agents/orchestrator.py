@@ -1,0 +1,257 @@
+"""LangGraph 编排 — 拼装 4 个 agent 节点 + Executor + 流式 events.
+
+拓扑（Phase 3 简化版）：
+  START → Planner → EntityLinker → (A: Composer A | C: Composer C) → Executor → VizPicker → END
+  Executor 失败 → 跳过 VizPicker，走 ERROR 出口
+"""
+from __future__ import annotations
+
+import asyncio
+import time
+from pathlib import Path
+from typing import AsyncIterator, Literal
+
+import duckdb
+from langgraph.graph import END, START, StateGraph
+
+from xs_abi.agents.entity_linker import link_entities
+from xs_abi.agents.planner import plan
+from xs_abi.agents.sql_composer import compose_a, compose_c
+from xs_abi.agents.state import AgentStep, QueryState
+from xs_abi.agents.viz_picker import pick_viz
+from xs_abi.app.api import AgentStep as AppAgentStep
+from xs_abi.app.api import QueryResult, StateUpdate
+from xs_abi.llm.base import LLMClient
+from xs_abi.llm.vector_store import VectorStore
+
+
+# ============== 节点函数 ==============
+
+def _make_planner_node(llm: LLMClient):
+    async def node(state: QueryState) -> QueryState:
+        t0 = time.time()
+        try:
+            intent = await plan(state.user_query, llm)
+            duration = int((time.time() - t0) * 1000)
+            state.parsed_intent = intent
+            state.agent_trace.append(AgentStep(
+                name="Planner", duration_ms=duration, status="success",
+                summary=f"识别 {len(intent.metrics)} 个指标 / {len(intent.dimensions)} 个维度",
+                detail={"intent": intent.model_dump()},
+            ))
+        except Exception as e:  # noqa: BLE001
+            duration = int((time.time() - t0) * 1000)
+            state.execution_error = f"Planner failed: {e}"
+            state.agent_trace.append(AgentStep(
+                name="Planner", duration_ms=duration, status="failed", summary=str(e),
+            ))
+        return state
+    return node
+
+
+def _make_entity_linker_node(llm: LLMClient, vector_store: VectorStore):
+    async def node(state: QueryState) -> QueryState:
+        t0 = time.time()
+        if state.parsed_intent is None:
+            state.sql_path = "C"
+            return state
+        linked, path = await link_entities(state.parsed_intent, vector_store, llm)
+        duration = int((time.time() - t0) * 1000)
+        state.linked_metrics = linked
+        state.sql_path = path
+        summary = (
+            f"命中 certified · {linked[0].name}" if path == "A" and linked
+            else "未命中治理指标，转 C 路径"
+        )
+        state.agent_trace.append(AgentStep(
+            name="Entity Linker", duration_ms=duration, status="success", summary=summary,
+            detail={"path": path, "linked": [l.model_dump() for l in linked]},
+        ))
+        return state
+    return node
+
+
+def _make_composer_node(llm: LLMClient):
+    async def node(state: QueryState) -> QueryState:
+        t0 = time.time()
+        try:
+            if state.sql_path == "A":
+                sql, rationale = compose_a(state.parsed_intent, state.linked_metrics)
+            else:
+                sql, rationale = await compose_c(state.parsed_intent, state.user_query, llm)
+            state.generated_sql = sql
+            state.composer_rationale = rationale
+            duration = int((time.time() - t0) * 1000)
+            state.agent_trace.append(AgentStep(
+                name="SQL Composer", duration_ms=duration, status="success",
+                summary=rationale,
+                detail={"sql": sql, "path": state.sql_path},
+            ))
+        except Exception as e:  # noqa: BLE001
+            state.execution_error = f"Composer failed: {e}"
+            state.agent_trace.append(AgentStep(
+                name="SQL Composer", duration_ms=int((time.time() - t0) * 1000),
+                status="failed", summary=str(e),
+            ))
+        return state
+    return node
+
+
+def _make_executor_node(db_path: Path):
+    async def node(state: QueryState) -> QueryState:
+        if state.execution_error or not state.generated_sql:
+            return state
+        t0 = time.time()
+        try:
+            with duckdb.connect(str(db_path), read_only=True) as con:
+                df = con.execute(state.generated_sql).fetchdf()
+            state.columns = list(df.columns)
+            state.rows = df.values.tolist()
+            duration = int((time.time() - t0) * 1000)
+            state.agent_trace.append(AgentStep(
+                name="Executor", duration_ms=duration, status="success",
+                summary=f"{len(state.rows)} 行",
+            ))
+        except Exception as e:  # noqa: BLE001
+            duration = int((time.time() - t0) * 1000)
+            state.execution_error = f"DuckDB error: {e}"
+            state.agent_trace.append(AgentStep(
+                name="Executor", duration_ms=duration, status="failed", summary=str(e),
+            ))
+        return state
+    return node
+
+
+def _make_viz_picker_node(llm: LLMClient):
+    async def node(state: QueryState) -> QueryState:
+        if state.execution_error:
+            return state
+        t0 = time.time()
+        result = pick_viz(state.columns, state.rows, state.user_query, llm=llm)
+        if asyncio.iscoroutine(result):
+            chart_type, option = await result
+        else:
+            chart_type, option = result
+        state.chart_type = chart_type
+        state.chart_option = option
+        duration = int((time.time() - t0) * 1000)
+        state.agent_trace.append(AgentStep(
+            name="Viz Picker", duration_ms=duration, status="success",
+            summary=f"自动选型 → {chart_type}",
+        ))
+        return state
+    return node
+
+
+# ============== 路由 ==============
+
+def _route_after_linker(state: QueryState) -> Literal["composer", "end_error"]:
+    return "end_error" if state.execution_error else "composer"
+
+
+def _route_after_executor(state: QueryState) -> Literal["viz", "end_error"]:
+    return "end_error" if state.execution_error else "viz"
+
+
+# ============== Graph 构造 ==============
+
+def build_graph(llm: LLMClient, vector_store: VectorStore, db_path: Path):
+    """构造编译后的 LangGraph state machine."""
+    g = StateGraph(QueryState)
+    g.add_node("planner", _make_planner_node(llm))
+    g.add_node("entity_linker", _make_entity_linker_node(llm, vector_store))
+    g.add_node("composer", _make_composer_node(llm))
+    g.add_node("executor", _make_executor_node(db_path))
+    g.add_node("viz_picker", _make_viz_picker_node(llm))
+
+    g.add_edge(START, "planner")
+    g.add_edge("planner", "entity_linker")
+    g.add_conditional_edges(
+        "entity_linker", _route_after_linker,
+        {"composer": "composer", "end_error": END},
+    )
+    g.add_edge("composer", "executor")
+    g.add_conditional_edges(
+        "executor", _route_after_executor,
+        {"viz": "viz_picker", "end_error": END},
+    )
+    g.add_edge("viz_picker", END)
+    return g.compile()
+
+
+# ============== 公共 API：流式 events ==============
+
+async def run_graph(
+    query: str,
+    db_path: Path,
+    llm: LLMClient | None = None,
+    vector_store: VectorStore | None = None,
+) -> AsyncIterator[StateUpdate]:
+    """跑 graph 并把 LangGraph 节点事件转成前端契约的 StateUpdate."""
+    if llm is None:
+        from xs_abi.llm.base import get_llm_client
+        llm = get_llm_client()
+    if vector_store is None:
+        from xs_abi.llm.vector_store import VectorStore as _VS
+        vector_store = _VS(persist_dir=Path("data/chroma"))
+
+    graph = build_graph(llm=llm, vector_store=vector_store, db_path=db_path)
+    initial = QueryState(user_query=query)
+
+    # 节点名 → 前端 agent 名
+    name_map = {
+        "planner": "Planner",
+        "entity_linker": "Entity Linker",
+        "composer": "SQL Composer",
+        "executor": "Executor",
+        "viz_picker": "Viz Picker",
+    }
+
+    last_state: QueryState | None = None
+    async for event in graph.astream_events(initial, version="v2"):
+        kind = event["event"]
+        node_name = event.get("name", "")
+        ui_name = name_map.get(node_name)
+        if not ui_name:
+            continue
+        if kind == "on_chain_start":
+            yield StateUpdate(kind="agent_started", agent=ui_name)
+        elif kind == "on_chain_end":
+            output = event["data"].get("output")
+            if isinstance(output, QueryState):
+                last_state = output
+                step = output.agent_trace[-1] if output.agent_trace else None
+                if step is not None:
+                    yield StateUpdate(
+                        kind="agent_completed",
+                        agent=ui_name,
+                        payload=AppAgentStep(
+                            name=step.name,
+                            duration_ms=step.duration_ms,
+                            status=step.status,
+                            summary=step.summary,
+                            detail=step.detail,
+                        ),
+                    )
+
+    if last_state is None:
+        yield StateUpdate(kind="error", payload="orchestrator returned no state")
+        return
+    if last_state.execution_error:
+        yield StateUpdate(kind="error", payload=last_state.execution_error)
+        return
+
+    metric = last_state.linked_metrics[0].name if last_state.linked_metrics else "unknown"
+    yield StateUpdate(
+        kind="final_result",
+        payload=QueryResult(
+            metric=metric,
+            path=last_state.sql_path or "C",
+            certified=last_state.sql_path == "A",
+            columns=last_state.columns,
+            rows=last_state.rows,
+            sql=last_state.generated_sql or "",
+            chart_type=last_state.chart_type or "table",
+            duration_ms=sum(s.duration_ms for s in last_state.agent_trace),
+        ),
+    )

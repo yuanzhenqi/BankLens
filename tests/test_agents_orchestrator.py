@@ -1,0 +1,98 @@
+"""Orchestrator — LangGraph 状态机 + 流式 events."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import BaseModel
+
+from xs_abi.agents.orchestrator import build_graph, run_graph
+from xs_abi.agents.state import LinkedMetric, ParsedIntent, QueryState
+from xs_abi.app.api import StateUpdate
+from xs_abi.llm.mock import MockEmbedder, MockLLMClient
+from xs_abi.llm.vector_store import VectorStore
+from xs_abi.semantic.loader import load_directory
+
+
+class _Rerank(BaseModel):
+    selected: str | None
+    confidence: float
+    matched_synonym: str = ""
+    reason: str = ""
+
+
+@pytest.fixture
+def store(tmp_path: Path):
+    s = VectorStore(persist_dir=tmp_path / "chroma", embedder=MockEmbedder(dim=64))
+    s.index_semantic_layer(load_directory(Path("semantic/models")))
+    return s
+
+
+@pytest.fixture(scope="module")
+def built_db(tmp_path_factory):
+    """完整跑一次 build 拿到能 query 的 DB（与 test_app_api 同款）."""
+    from xs_abi.data.build import build
+    db_path = tmp_path_factory.mktemp("db") / "test.duckdb"
+    build(Path("semantic/config/seed.yml"), db_path, seed=42)
+    return db_path
+
+
+@pytest.mark.asyncio
+async def test_run_graph_path_a_emits_seven_steps(store, built_db):
+    mock = MockLLMClient(json_responses=[
+        ParsedIntent(metrics=["余额"], time_range={"start": "2026-03-31", "end": "2026-03-31"}),
+        _Rerank(selected="principal_balance", confidence=0.92, matched_synonym="余额", reason=""),
+    ])
+    updates: list[StateUpdate] = []
+    async for u in run_graph("在贷余额", db_path=built_db, llm=mock, vector_store=store):
+        updates.append(u)
+    started = [u for u in updates if u.kind == "agent_started"]
+    completed = [u for u in updates if u.kind == "agent_completed"]
+    finals = [u for u in updates if u.kind == "final_result"]
+    assert len(finals) == 1
+    assert finals[0].payload.path == "A"
+    assert len(started) == len(completed) >= 5  # 7 步 Phase 2 兼容
+
+
+@pytest.mark.asyncio
+async def test_run_graph_path_c_when_low_confidence(store, built_db):
+    class _CResp(BaseModel):
+        sql: str
+        rationale: str
+    mock = MockLLMClient(json_responses=[
+        ParsedIntent(metrics=["客户老王"]),
+        _Rerank(selected=None, confidence=0.2, reason="PII 无法映射"),
+        _CResp(sql="SELECT COUNT(*) FROM dws_loan_daily_snapshot", rationale="未治理"),
+    ])
+    updates = []
+    async for u in run_graph("客户老王的贷款情况", db_path=built_db, llm=mock, vector_store=store):
+        updates.append(u)
+    finals = [u for u in updates if u.kind == "final_result"]
+    assert len(finals) == 1
+    assert finals[0].payload.path == "C"
+    assert finals[0].payload.certified is False
+
+
+@pytest.mark.asyncio
+async def test_run_graph_emits_error_on_executor_failure(store, built_db):
+    class _CResp(BaseModel):
+        sql: str
+        rationale: str
+    mock = MockLLMClient(json_responses=[
+        ParsedIntent(metrics=["未知"]),
+        _Rerank(selected=None, confidence=0.1, reason="?"),
+        _CResp(sql="SELECT * FROM nonexistent_table", rationale="bad"),
+    ])
+    updates = []
+    async for u in run_graph("?", db_path=built_db, llm=mock, vector_store=store):
+        updates.append(u)
+    error_updates = [u for u in updates if u.kind == "error"]
+    assert len(error_updates) >= 1
+
+
+def test_build_graph_returns_compiled_graph(store):
+    mock = MockLLMClient()
+    graph = build_graph(llm=mock, vector_store=store, db_path=Path("/tmp/x"))
+    # LangGraph compiled graph 至少有 invoke / astream 方法
+    assert hasattr(graph, "ainvoke") or hasattr(graph, "astream")
