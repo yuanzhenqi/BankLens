@@ -17,3 +17,7 @@ data/ground_truth/manifest.yml
 # macOS
 ._*
 .DS_Store
+
+data/chroma/
+.cache/
+*.cassette.yaml.tmp
