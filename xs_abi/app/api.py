@@ -49,6 +49,25 @@ def _get_llm_client():
     return get_llm_client()
 
 
+def _read_stamp_safely(stamp: Path) -> float:
+    """坏 stamp 文件不让 query 失败 — 返 0 触发 reindex."""
+    if not stamp.exists():
+        return 0.0
+    try:
+        text = stamp.read_text().strip()
+        return float(text) if text else 0.0
+    except (ValueError, OSError):
+        return 0.0
+
+
+def _write_stamp_atomically(stamp: Path, mtime: float) -> None:
+    """原子写 — 先写 .tmp，再 os.replace 改名（POSIX 保证原子）."""
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = stamp.with_suffix(stamp.suffix + ".tmp")
+    tmp.write_text(str(mtime))
+    tmp.replace(stamp)
+
+
 def _get_vector_store():
     from xs_abi.llm.vector_store import VectorStore
     store = VectorStore(persist_dir=Path("data/chroma"))
@@ -64,13 +83,11 @@ def _get_vector_store():
     stamp = Path("data/chroma/.semantic-mtime")
     needs_reindex = (
         store.count_metrics() == 0
-        or not stamp.exists()
-        or float(stamp.read_text().strip() or "0") < yml_mtime
+        or _read_stamp_safely(stamp) < yml_mtime
     )
     if needs_reindex:
         store.index_semantic_layer(load_directory(semantic_dir))
-        stamp.parent.mkdir(parents=True, exist_ok=True)
-        stamp.write_text(str(yml_mtime))
+        _write_stamp_atomically(stamp, yml_mtime)
     return store
 
 
