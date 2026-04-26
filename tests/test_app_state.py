@@ -56,3 +56,26 @@ def test_history_capped_at_5():
     assert len(s.history) == 5
     assert "q6" in s.history
     assert "q0" not in s.history
+
+
+def test_app_state_error_message_default_none():
+    from xs_abi.app.state import AppState
+    s = AppState()
+    assert s.error_message is None
+
+
+def test_fail_query_sets_error_message():
+    from xs_abi.app.state import AppState
+    s = AppState()
+    s.is_loading = True
+    s.fail_query("LLM 超时")
+    assert s.is_loading is False
+    assert s.error_message == "LLM 超时"
+
+
+def test_start_query_clears_error_message():
+    from xs_abi.app.state import AppState
+    s = AppState()
+    s.error_message = "上次失败了"
+    s.start_query("新问题")
+    assert s.error_message is None

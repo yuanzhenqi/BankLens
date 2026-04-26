@@ -61,6 +61,9 @@ def _build_page() -> None:
                         ui.label("正在生成...").style(
                             f"font-size: 13px; color: {COLORS['text_dim']};"
                         )
+                elif state.error_message:
+                    from xs_abi.app.components.failure_card import failure_card
+                    failure_card(state)
                 elif state.result is not None:
                     result_view(state)
                 else:

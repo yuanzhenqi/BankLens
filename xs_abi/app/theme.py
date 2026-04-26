@@ -18,6 +18,7 @@ COLORS: dict[str, str] = {
     "error_bg": "#fef2f2",
     "code_bg": "#1e293b",
     "code_text": "#e2e8f0",
+    "danger": "#dc2626",   # NEW Phase 4b: tailwind red-600 — failure card 用
 }
 
 FONTS: dict[str, str] = {

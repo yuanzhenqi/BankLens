@@ -18,6 +18,7 @@ class AppState:
     result: Optional[QueryResult] = None
     is_loading: bool = False
     expanded_step: Optional[str] = None  # 当前展开的 agent step name
+    error_message: Optional[str] = None  # Phase 4b: 失败原因（None=无失败）
 
     def start_query(self, query: str) -> None:
         self.current_query = query
@@ -25,6 +26,7 @@ class AppState:
         self.result = None
         self.is_loading = True
         self.expanded_step = None
+        self.error_message = None  # 新查询清空上次错误
 
     def append_agent_step(self, step: AgentStep) -> None:
         # 同名步骤覆盖（避免 started + completed 重复）
@@ -43,4 +45,4 @@ class AppState:
 
     def fail_query(self, error: str) -> None:
         self.is_loading = False
-        # Phase 3 加 failure_state 字段
+        self.error_message = error
