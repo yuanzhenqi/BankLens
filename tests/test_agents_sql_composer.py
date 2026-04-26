@@ -36,7 +36,7 @@ def test_compose_a_new_loan_amount_uses_month():
     linked = [LinkedMetric(name="new_loan_amount", confidence=0.9,
                           matched_synonym="放款额", reason="")]
     sql, _ = compose_a(intent, linked)
-    assert "'2026-03'" in sql
+    assert "BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'" in sql
     assert "SUM(loan_amount)" in sql
 
 
@@ -62,7 +62,7 @@ def test_compose_a_approval_rate_uses_month():
                           matched_synonym="通过率", reason="")]
     sql, _ = compose_a(intent, linked)
     assert "apply_status='APPROVED'" in sql
-    assert "'2026-03'" in sql
+    assert "BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'" in sql
 
 
 def test_compose_a_with_dimension_groups_by_time():
@@ -122,3 +122,67 @@ async def test_compose_c_uses_few_shot_examples():
 class _ComposerCMockResp(BaseModel):
     sql: str
     rationale: str
+
+
+# ===== Phase 4a: A 路径扩展 =====
+
+
+def test_compose_a_overdue_rate_month_trend():
+    intent = ParsedIntent(
+        metrics=["不良率"],
+        granularity="month",
+        time_range={"start": "2025-04-01", "end": "2026-03-31"},
+    )
+    linked = [LinkedMetric(name="overdue_rate_m3", confidence=0.9,
+                          matched_synonym="不良率", reason="")]
+    sql, rationale = compose_a(intent, linked)
+    assert "GROUP BY month" in sql
+    assert "AS month" in sql
+    assert "A 路径" in rationale
+
+
+def test_compose_a_principal_balance_dim_split():
+    intent = ParsedIntent(
+        metrics=["余额"],
+        dimensions=["product_type"],
+        time_range={"start": "2026-03-31", "end": "2026-03-31"},
+    )
+    linked = [LinkedMetric(name="principal_balance", confidence=0.9,
+                          matched_synonym="余额", reason="")]
+    sql, _ = compose_a(intent, linked)
+    assert "SELECT product_type" in sql
+    assert "GROUP BY product_type" in sql
+
+
+def test_compose_a_two_dim_crossing():
+    intent = ParsedIntent(
+        metrics=["不良率"],
+        granularity="month",
+        dimensions=["channel"],
+        time_range={"start": "2025-04-01", "end": "2026-03-31"},
+    )
+    linked = [LinkedMetric(name="overdue_rate_m3", confidence=0.9,
+                          matched_synonym="不良率", reason="")]
+    sql, _ = compose_a(intent, linked)
+    assert "GROUP BY month, channel" in sql
+
+
+def test_compose_a_unsupported_raises_unsupported_dimensions():
+    """不支持的维度抛 UnsupportedDimensions（不再 KeyError）."""
+    from xs_abi.data.metrics._builder import UnsupportedDimensions
+    intent = ParsedIntent(
+        metrics=["不良率"], dimensions=["age_group"],
+    )
+    linked = [LinkedMetric(name="overdue_rate_m3", confidence=0.9,
+                          matched_synonym="不良率", reason="")]
+    with pytest.raises(UnsupportedDimensions):
+        compose_a(intent, linked)
+
+
+def test_compose_a_unknown_metric_raises_keyerror():
+    """治理库没有的 metric 仍抛 KeyError（与 Phase 3 一致）."""
+    intent = ParsedIntent(metrics=["未知"])
+    linked = [LinkedMetric(name="not_in_composers", confidence=0.9,
+                          matched_synonym="未知", reason="")]
+    with pytest.raises(KeyError):
+        compose_a(intent, linked)

@@ -1,5 +1,22 @@
 """Phase 4a: per-metric SQL composer 子包.
 
 每个 metric 一个模块，导出 compose(intent: ParsedIntent) -> str.
-共享 _builder 提供 MetricSpec + build_sql 拼装逻辑.
+COMPOSERS dict 是 sql_composer.compose_a 的 dispatch 表.
 """
+from xs_abi.data.metrics.approval_rate import compose as _approval_rate
+from xs_abi.data.metrics.collection_recovery_rate import compose as _collection_recovery_rate
+from xs_abi.data.metrics.model_v2_ks import compose as _model_v2_ks
+from xs_abi.data.metrics.new_loan_amount import compose as _new_loan_amount
+from xs_abi.data.metrics.overdue_rate_m3 import compose as _overdue_rate_m3
+from xs_abi.data.metrics.principal_balance import compose as _principal_balance
+
+COMPOSERS = {
+    "overdue_rate_m3": _overdue_rate_m3,
+    "principal_balance": _principal_balance,
+    "new_loan_amount": _new_loan_amount,
+    "approval_rate": _approval_rate,
+    "model_v2_ks": _model_v2_ks,
+    "collection_recovery_rate": _collection_recovery_rate,
+}
+
+__all__ = ["COMPOSERS"]
