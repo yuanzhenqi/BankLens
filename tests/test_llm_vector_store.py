@@ -11,8 +11,12 @@ from xs_abi.semantic.loader import load_directory
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> VectorStore:
-    return VectorStore(persist_dir=tmp_path / "chroma", embedder=MockEmbedder(dim=64))
+def store(tmp_path: Path):
+    s = VectorStore(persist_dir=tmp_path / "chroma", embedder=MockEmbedder(dim=64))
+    try:
+        yield s
+    finally:
+        s.close()
 
 
 @pytest.fixture

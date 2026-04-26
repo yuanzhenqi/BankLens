@@ -37,7 +37,10 @@ def vector_store(tmp_path_factory):
     persist = tmp_path_factory.mktemp("chroma") / "store"
     store = VectorStore(persist_dir=persist, embedder=get_embedder())
     store.index_semantic_layer(load_directory(Path("semantic/models")))
-    return store
+    try:
+        yield store
+    finally:
+        store.close()
 
 
 @pytest.mark.parametrize("name,query,expected_path,expected_metric", INTEGRATION_QUERIES)

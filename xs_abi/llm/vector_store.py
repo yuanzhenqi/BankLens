@@ -26,7 +26,11 @@ class DimensionCandidate(BaseModel):
 
 
 class VectorStore:
-    """ChromaDB Persistent client + 双 collection（metrics / dimensions）."""
+    """ChromaDB Persistent client + 双 collection（metrics / dimensions）.
+
+    支持 context manager (`with VectorStore(...) as s:`) 自动关 sqlite 句柄；
+    也可显式 `close()` — 测试场景下避免 fd 泄漏导致整套 pytest 跑不动.
+    """
 
     def __init__(
         self,
@@ -44,6 +48,21 @@ class VectorStore:
         self._dim_coll = self._client.get_or_create_collection(
             "dimensions", metadata={"hnsw:space": "cosine"},
         )
+
+    def close(self) -> None:
+        """释放底层 chromadb client 持有的 sqlite 句柄."""
+        client = getattr(self, "_client", None)
+        if client is not None and hasattr(client, "close"):
+            try:
+                client.close()
+            except Exception:  # noqa: BLE001 — close is best-effort
+                pass
+
+    def __enter__(self) -> "VectorStore":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
 
     def index_semantic_layer(self, layer: SemanticLayer) -> None:
         """重建 metric/dim 索引（每次启动跑，容忍 YAML 改动）."""

@@ -21,10 +21,13 @@ class _RerankResp(BaseModel):
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> VectorStore:
+def store(tmp_path: Path):
     s = VectorStore(persist_dir=tmp_path / "chroma", embedder=MockEmbedder(dim=64))
     s.index_semantic_layer(load_directory(Path("semantic/models")))
-    return s
+    try:
+        yield s
+    finally:
+        s.close()
 
 
 @pytest.mark.asyncio

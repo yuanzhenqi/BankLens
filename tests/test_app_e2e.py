@@ -55,9 +55,12 @@ def _patched_llm_and_store(tmp_path):
                    matched_synonym="不良率", reason="同义"),
         ])
 
-    with patch("xs_abi.app.api._get_llm_client", side_effect=_mk_mock), \
-         patch("xs_abi.app.api._get_vector_store", return_value=store):
-        yield
+    try:
+        with patch("xs_abi.app.api._get_llm_client", side_effect=_mk_mock), \
+             patch("xs_abi.app.api._get_vector_store", return_value=store):
+            yield
+    finally:
+        store.close()
 
 
 @pytest.fixture
