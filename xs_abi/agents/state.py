@@ -53,4 +53,6 @@ class QueryState(_Base):
     chart_type: str | None = None
     chart_option: dict | None = None
     agent_trace: list[AgentStep] = Field(default_factory=list)
-    refine_count: int = 0  # Phase 4 用，B 阶段恒 0
+    refine_count: int = 0
+    validator_passed: bool | None = None         # NEW
+    validation_error: str | None = None          # NEW

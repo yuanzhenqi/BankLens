@@ -1,7 +1,13 @@
-"""LangGraph 编排 — 拼装 4 个 agent 节点 + Executor + 流式 events.
+"""LangGraph 编排 — 拼装 agent 节点 + Executor + 流式 events.
 
-拓扑（Phase 3 简化版）：
-  START → Planner → EntityLinker → (A: Composer A | C: Composer C) → Executor → VizPicker → END
+拓扑（Phase 4b 加 Validator + Refiner）：
+  START → Planner → EntityLinker
+     ├─ A: Composer → Executor → VizPicker → END
+     └─ C: Composer → Validator
+                          ├─ ok → Executor → VizPicker → END
+                          └─ fail → Refiner → Validator (loop once)
+                                       ├─ ok → Executor → VizPicker → END
+                                       └─ fail (refine_count>=1) → END(error)
   Executor 失败 → 跳过 VizPicker，走 ERROR 出口
 """
 from __future__ import annotations
@@ -16,8 +22,10 @@ from langgraph.graph import END, START, StateGraph
 
 from xs_abi.agents.entity_linker import link_entities
 from xs_abi.agents.planner import plan
+from xs_abi.agents.refiner import refine
 from xs_abi.agents.sql_composer import compose_a, compose_c
 from xs_abi.agents.state import AgentStep, QueryState
+from xs_abi.agents.validator import validate
 from xs_abi.agents.viz_picker import pick_viz
 from xs_abi.app.api import AgentStep as AppAgentStep
 from xs_abi.app.api import QueryResult, StateUpdate
@@ -80,7 +88,6 @@ def _make_composer_node(llm: LLMClient):
                 try:
                     sql, rationale = compose_a(state.parsed_intent, state.linked_metrics)
                 except UnsupportedDimensions as e:
-                    # 降级 C 路径
                     state.sql_path = "C"
                     sql, rationale = await compose_c(
                         state.parsed_intent, state.user_query, llm,
@@ -99,12 +106,69 @@ def _make_composer_node(llm: LLMClient):
                 detail={"sql": sql, "path": state.sql_path,
                         "degraded": "降级" in rationale},
             ))
-        except Exception as e:  # noqa: BLE001 — 真实失败（KeyError / C 路径报错 / 等）
+        except Exception as e:  # noqa: BLE001
             duration = int((time.time() - t0) * 1000)
             state.execution_error = f"Composer failed: {e}"
             state.agent_trace.append(AgentStep(
                 name="SQL Composer", duration_ms=duration,
                 status="failed", summary=str(e),
+            ))
+        return state
+    return node
+
+
+def _make_validator_node(db_path: Path):
+    async def node(state: QueryState) -> QueryState:
+        if state.execution_error or not state.generated_sql:
+            return state
+        t0 = time.time()
+        result = validate(state.generated_sql, db_path)
+        duration = int((time.time() - t0) * 1000)
+        state.validator_passed = result.ok
+        if result.ok:
+            state.generated_sql = result.sql  # 可能注入 LIMIT
+            state.validation_error = None
+            state.agent_trace.append(AgentStep(
+                name="Validator", duration_ms=duration, status="success",
+                summary="✓ 5 项校验通过",
+                detail={"sql": result.sql},
+            ))
+        else:
+            state.validation_error = result.error
+            state.agent_trace.append(AgentStep(
+                name="Validator", duration_ms=duration, status="failed",
+                summary=f"✗ {result.error_kind}: {(result.error or '')[:50]}",
+                detail={"error": result.error, "error_kind": result.error_kind},
+            ))
+        return state
+    return node
+
+
+def _make_refiner_node(llm: LLMClient):
+    async def node(state: QueryState) -> QueryState:
+        t0 = time.time()
+        try:
+            new_sql, rationale = await refine(
+                bad_sql=state.generated_sql or "",
+                error=state.validation_error or "",
+                intent=state.parsed_intent,
+                user_query=state.user_query,
+                llm=llm,
+            )
+            state.generated_sql = new_sql
+            state.composer_rationale = rationale
+            state.refine_count += 1
+            duration = int((time.time() - t0) * 1000)
+            state.agent_trace.append(AgentStep(
+                name="Refiner", duration_ms=duration, status="success",
+                summary=rationale,
+                detail={"sql": new_sql, "refine_count": state.refine_count},
+            ))
+        except Exception as e:  # noqa: BLE001
+            duration = int((time.time() - t0) * 1000)
+            state.execution_error = f"Refiner failed: {e}"
+            state.agent_trace.append(AgentStep(
+                name="Refiner", duration_ms=duration, status="failed", summary=str(e),
             ))
         return state
     return node
@@ -169,6 +233,25 @@ def _route_after_linker(state: QueryState) -> Literal["composer", "end_error"]:
     return "end_error" if state.execution_error else "composer"
 
 
+def _route_after_composer(state: QueryState) -> Literal["validator", "executor", "end_error"]:
+    """C 路径过 Validator；A 路径直接 Executor."""
+    if state.execution_error:
+        return "end_error"
+    if state.sql_path == "A":
+        return "executor"
+    return "validator"
+
+
+def _route_after_validator(state: QueryState) -> Literal["executor", "refiner", "end_error"]:
+    if state.execution_error:
+        return "end_error"
+    if state.validator_passed:
+        return "executor"
+    if state.refine_count >= 1:
+        return "end_error"
+    return "refiner"
+
+
 def _route_after_executor(state: QueryState) -> Literal["viz", "end_error"]:
     return "end_error" if state.execution_error else "viz"
 
@@ -176,11 +259,12 @@ def _route_after_executor(state: QueryState) -> Literal["viz", "end_error"]:
 # ============== Graph 构造 ==============
 
 def build_graph(llm: LLMClient, vector_store: VectorStore, db_path: Path):
-    """构造编译后的 LangGraph state machine."""
     g = StateGraph(QueryState)
     g.add_node("planner", _make_planner_node(llm))
     g.add_node("entity_linker", _make_entity_linker_node(llm, vector_store))
     g.add_node("composer", _make_composer_node(llm))
+    g.add_node("validator", _make_validator_node(db_path))
+    g.add_node("refiner", _make_refiner_node(llm))
     g.add_node("executor", _make_executor_node(db_path))
     g.add_node("viz_picker", _make_viz_picker_node(llm))
 
@@ -190,7 +274,15 @@ def build_graph(llm: LLMClient, vector_store: VectorStore, db_path: Path):
         "entity_linker", _route_after_linker,
         {"composer": "composer", "end_error": END},
     )
-    g.add_edge("composer", "executor")
+    g.add_conditional_edges(
+        "composer", _route_after_composer,
+        {"validator": "validator", "executor": "executor", "end_error": END},
+    )
+    g.add_conditional_edges(
+        "validator", _route_after_validator,
+        {"executor": "executor", "refiner": "refiner", "end_error": END},
+    )
+    g.add_edge("refiner", "validator")  # Refiner 后回 Validator 复检
     g.add_conditional_edges(
         "executor", _route_after_executor,
         {"viz": "viz_picker", "end_error": END},
@@ -207,7 +299,6 @@ async def run_graph(
     llm: LLMClient | None = None,
     vector_store: VectorStore | None = None,
 ) -> AsyncIterator[StateUpdate]:
-    """跑 graph 并把 LangGraph 节点事件转成前端契约的 StateUpdate."""
     if llm is None:
         from xs_abi.llm.base import get_llm_client
         llm = get_llm_client()
@@ -218,11 +309,12 @@ async def run_graph(
     graph = build_graph(llm=llm, vector_store=vector_store, db_path=db_path)
     initial = QueryState(user_query=query)
 
-    # 节点名 → 前端 agent 名
     name_map = {
         "planner": "Planner",
         "entity_linker": "Entity Linker",
         "composer": "SQL Composer",
+        "validator": "Validator",
+        "refiner": "Refiner",
         "executor": "Executor",
         "viz_picker": "Viz Picker",
     }
@@ -259,6 +351,13 @@ async def run_graph(
         return
     if last_state.execution_error:
         yield StateUpdate(kind="error", payload=last_state.execution_error)
+        return
+    if last_state.validator_passed is False and last_state.refine_count >= 1:
+        # Validator 用尽 retry 仍失败：把 validator_error 当 fatal 报上去
+        yield StateUpdate(
+            kind="error",
+            payload=f"Validator rejected (after refine): {last_state.validation_error}",
+        )
         return
 
     metric = last_state.linked_metrics[0].name if last_state.linked_metrics else "unknown"

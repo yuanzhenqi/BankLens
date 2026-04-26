@@ -46,3 +46,10 @@ def test_agent_step_serializes():
     d = step.model_dump()
     assert d["name"] == "Planner"
     assert d["detail"] == {}
+
+
+def test_query_state_validator_fields_default_none():
+    from xs_abi.agents.state import QueryState
+    s = QueryState(user_query="x")
+    assert s.validator_passed is None
+    assert s.validation_error is None
