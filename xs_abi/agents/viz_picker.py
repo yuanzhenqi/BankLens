@@ -37,7 +37,6 @@ def pick_viz(
     if llm is None:
         return "table", _table_option(columns, rows)
 
-    # async fallback
     return _llm_fallback(columns, rows, user_query, llm)
 
 
@@ -62,11 +61,57 @@ def _try_rules(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
                 "yAxis": {"type": "value"},
                 "series": [{"data": [r[1] for r in rows], "type": "bar"}],
             }
+    # NEW: 二维交叉 (3 列)
+    if n_cols == 3:
+        c0_lower = columns[0].lower()
+        if any(h in c0_lower for h in _TIME_HINTS) and n_rows <= 50:
+            return "line", _multi_line_option(columns, rows)
+        if 2 <= n_rows <= 30 and not any(h in c0_lower for h in _TIME_HINTS):
+            return "bar", _stacked_bar_option(columns, rows)
     return "table", _table_option(columns, rows)
 
 
 def _table_option(columns: list[str], rows: list[list]) -> dict:
     return {"columns": columns, "rows": rows}
+
+
+def _multi_line_option(columns: list[str], rows: list[list]) -> dict:
+    """3 列 [time, category, value] → 按 category 分 series 的 line chart."""
+    x_vals = sorted({r[0] for r in rows})
+    series_keys = sorted({r[1] for r in rows})
+    series = [{
+        "name": k,
+        "type": "line",
+        "data": [
+            next((r[2] for r in rows if r[0] == x and r[1] == k), None)
+            for x in x_vals
+        ],
+    } for k in series_keys]
+    return {
+        "xAxis": {"type": "category", "data": x_vals},
+        "yAxis": {"type": "value"},
+        "legend": {"data": series_keys},
+        "series": series,
+    }
+
+
+def _stacked_bar_option(columns: list[str], rows: list[list]) -> dict:
+    """3 列 [cat1, cat2, value] → cat1 为 x 轴，cat2 做 stack."""
+    x_vals = sorted({r[0] for r in rows})
+    stack_keys = sorted({r[1] for r in rows})
+    series = [{
+        "name": k, "type": "bar", "stack": "total",
+        "data": [
+            next((r[2] for r in rows if r[0] == x and r[1] == k), 0)
+            for x in x_vals
+        ],
+    } for k in stack_keys]
+    return {
+        "xAxis": {"type": "category", "data": x_vals},
+        "yAxis": {"type": "value"},
+        "legend": {"data": stack_keys},
+        "series": series,
+    }
 
 
 async def _llm_fallback(
