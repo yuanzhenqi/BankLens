@@ -1,12 +1,13 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-04-26）：** Phase 4a 完成（A 路径扩展：GROUP BY + 时间序列 + 二维交叉，6 个治理 metric）。Phase 4b（C 路径 Validator + Refiner）规划中——目前 LLM 自由生成的 SQL 还未进入沙箱校验，是已知风险。
+> **当前进度（2026-04-26）：** Phase 4b 完成（C 路径 Validator + 单轮 Refiner + 前端 error UX）。LLM 生成的 SQL 现在必经 5 项沙箱校验（含 EXPLAIN dry-run），失败用户能在主区看到 ⚠ 卡片。
 >
 > Phase 1 ✓ 语义层 + DuckDB 造数 + Ground Truth Manifest
 > Phase 2 ✓ NiceGUI 三栏前端 + AG-Grid + ECharts
 > Phase 3 ✓ 真 LLM + LangGraph 编排（Planner / Entity Linker / SQL Composer A+C / Viz Picker）
 > Phase 4a ✓ 单一 SOT 的 6 个 metric composer + A 路径扩展 + A→C 降级
-> Phase 4b ⏳ Validator + Refiner（救活 C 路径，加 SQL 沙箱校验）
+> Phase 4b ✓ C 路径 Validator + 单轮 Refiner + 前端 error UX
+> Phase 4c ⏳ Benchmark 30 题评测集 + Golden SQL 库
 
 ## 快速开始
 
@@ -312,6 +313,18 @@ xs-abi web --port 8080
 
 详见 [`docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md)。
 
+## Phase 4b — C 路径 Validator + Refiner + 前端错误 UX
+
+把 LLM 自由生成的 C 路径 SQL 加沙箱校验闸门：
+
+- **Validator**（仅 C 路径）—— 5 项 sqlglot AST 校验 + DuckDB EXPLAIN dry-run + auto-LIMIT 10000
+- **Refiner** —— Validator 失败后单轮 LLM 重写，把错误反馈给 LLM；再失败 → 终止报错
+- **前端 error UX** —— `AppState.error_message` + `failure_card` 组件，主区显示故障原因 + 故障 agent 名（替代 Phase 3 之前的静默空态）
+
+A 路径（治理指标）信任 per-metric composer，**不过 Validator**（零延迟）。
+
+详见 [`docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-26-phase4b-validator-refiner.md)。
+
 ## 设计与实施文档
 
 - 设计稿：[`docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md`](docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md) — 完整 12 节系统架构（4 层架构 / 9 Agent + Orchestrator / 语义层 / 准确度工程 / 造数 / 沙箱 / 6 周里程碑 / 风险 / 决策摘要）
@@ -321,3 +334,5 @@ xs-abi web --port 8080
 - Phase 3 UAT 记录：[`docs/superpowers/notes/2026-04-25-phase3-uat.md`](docs/superpowers/notes/2026-04-25-phase3-uat.md)
 - Phase 4a 设计稿：[`docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md)
 - Phase 4a 实施计划：[`docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md`](docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md)
+- Phase 4b 设计稿：[`docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md)
+- Phase 4b 实施计划：[`docs/superpowers/plans/2026-04-26-phase4b-validator-refiner.md`](docs/superpowers/plans/2026-04-26-phase4b-validator-refiner.md)
