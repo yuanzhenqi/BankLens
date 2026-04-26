@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from xs_abi.agents.state import ParsedIntent
 from xs_abi.data.metrics._builder import MetricSpec, build_sql
+from xs_abi.data.metrics._values import APPLY_FILTER_VALUES
 
 _SPEC = MetricSpec(
     name="approval_rate",
@@ -18,6 +19,7 @@ _SPEC = MetricSpec(
     time_col="apply_date",
     valid_filter_keys=("product_type", "channel"),
     valid_dimensions=("product_type", "channel"),
+    valid_filter_values=APPLY_FILTER_VALUES,
 )
 
 

@@ -1,0 +1,22 @@
+"""Per-table 合法值白名单 — 共享给多个 metric 的 SPEC 用，防 SQL 注入."""
+from __future__ import annotations
+
+from types import MappingProxyType
+
+# 贷款表（dws_loan_daily_snapshot）合法过滤值
+LOAN_FILTER_VALUES = MappingProxyType({
+    "product_type": frozenset({"CC", "CL", "AUTO"}),
+    "channel": frozenset({"app", "branch", "third_party"}),
+    "region": frozenset({"华东", "华中", "华北", "华南", "西南"}),
+})
+
+# 申请表（dwd_loan_apply）— 没 region；channel/product_type 同贷款表
+APPLY_FILTER_VALUES = MappingProxyType({
+    "product_type": frozenset({"CC", "CL", "AUTO"}),
+    "channel": frozenset({"app", "branch", "third_party"}),
+})
+
+# 催收表（dwd_collection_case）
+COLLECTION_FILTER_VALUES = MappingProxyType({
+    "enter_stage": frozenset({"M1", "M2", "M3"}),
+})

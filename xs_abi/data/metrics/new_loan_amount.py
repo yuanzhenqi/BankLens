@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from xs_abi.agents.state import ParsedIntent
 from xs_abi.data.metrics._builder import MetricSpec, build_sql
+from xs_abi.data.metrics._values import LOAN_FILTER_VALUES
 
 _SPEC = MetricSpec(
     name="new_loan_amount",
@@ -16,6 +17,7 @@ _SPEC = MetricSpec(
     time_col="disbursement_date",
     valid_filter_keys=("product_type", "channel", "region"),
     valid_dimensions=("product_type", "channel", "region"),
+    valid_filter_values=LOAN_FILTER_VALUES,
 )
 
 
