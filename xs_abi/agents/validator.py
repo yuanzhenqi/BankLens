@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import duckdb
 import sqlglot
 from sqlglot import expressions as exp
 
@@ -29,6 +30,8 @@ _EXTERNAL_FN_RE = re.compile(
     r"glob|httpfs|duckdb_extensions|pragma|copy)\s*\(",
     re.IGNORECASE,
 )
+
+_AUTO_LIMIT = 10000
 
 
 @dataclass(frozen=True)
@@ -76,5 +79,18 @@ def validate(sql: str, db_path: Path) -> ValidationResult:
             "external_fn",
         )
 
-    # 4 & 5: auto-LIMIT + EXPLAIN — 留 Task 2 实现，先返 ok 让前面 6 测试过
+    # 4. Auto-LIMIT 注入（顶层缺则加，有则不动）
+    if stmt.args.get("limit") is None:
+        stmt.set("limit", exp.Limit(expression=exp.Literal.number(_AUTO_LIMIT)))
+        sql = stmt.sql(dialect="duckdb")
+
+    # 5. EXPLAIN dry-run（read-only；EXPLAIN 仅生成计划，不执行查询）
+    try:
+        with duckdb.connect(str(db_path), read_only=True) as con:
+            con.execute(f"EXPLAIN {sql}")
+    except Exception as e:  # noqa: BLE001
+        return ValidationResult(
+            False, sql, f"EXPLAIN failed: {e}", "explain_fail",
+        )
+
     return ValidationResult(True, sql, None, None)
