@@ -1,51 +1,43 @@
-"""共享 metric SQL 模板.
+"""向后兼容 manifest/verify 的 lambda 字典.
 
-manifest.py 用这些模板从 DuckDB 提取 expected_value，
-verify.py 用同样模板重跑得到 actual，二者必然一致.
-此前两个文件分别维护各自一份模板，approval_rate 修复时不得不改两遍——
-是真实可量化的 DRY 债务.
+实际 SQL 拼装委托给 xs_abi.data.metrics.COMPOSERS — 单一 SOT.
 
-每个 metric 的 lambda 接受 filters dict，返回 SQL 字符串.
+Phase 4a 之前：每个 metric 在这里写一个 lambda，与 agents 路径用的模板二者
+独立维护，approval_rate 修复时不得不改两遍.
+Phase 4a 后：单一来源，shim 仅做 filters dict → ParsedIntent 翻译.
 """
 from __future__ import annotations
 
+import calendar
 from typing import Callable
+
+from xs_abi.agents.state import ParsedIntent
+from xs_abi.data.metrics import COMPOSERS
+
+
+def _filters_to_intent(name: str, filters: dict) -> ParsedIntent:
+    """把 Phase 1 manifest/verify 用的 filters dict 转成 ParsedIntent."""
+    business = {
+        k: v for k, v in filters.items()
+        if k not in ("stat_date", "month")
+    }
+    tr: dict[str, str] | None = None
+    if "stat_date" in filters:
+        d = filters["stat_date"]
+        tr = {"start": d, "end": d}
+    elif "month" in filters:
+        m = filters["month"]  # 'YYYY-MM'
+        y, mn = m.split("-")
+        last = calendar.monthrange(int(y), int(mn))[1]
+        tr = {"start": f"{m}-01", "end": f"{m}-{last:02d}"}
+    return ParsedIntent(metrics=[name], filters=business, time_range=tr)
+
+
+def _scalar_sql(name: str, filters: dict) -> str:
+    return COMPOSERS[name](_filters_to_intent(name, filters))
 
 
 METRIC_SQL: dict[str, Callable[[dict], str]] = {
-    "overdue_rate_m3": lambda f: f"""
-        SELECT SUM(CASE WHEN overdue_days >= 90 THEN principal_balance ELSE 0 END)
-               / NULLIF(SUM(principal_balance), 0)
-        FROM dws_loan_daily_snapshot
-        WHERE stat_date = DATE '{f["stat_date"]}'
-          AND loan_status IN ('NORMAL','OVERDUE')
-          {(" AND product_type = '" + f["product_type"] + "'") if "product_type" in f else ""}
-    """,
-    "new_loan_amount": lambda f: f"""
-        SELECT SUM(loan_amount)
-        FROM dws_loan_daily_snapshot
-        WHERE stat_date = disbursement_date
-          AND strftime(stat_date, '%Y-%m') = '{f["month"]}'
-    """,
-    "principal_balance": lambda f: f"""
-        SELECT SUM(principal_balance)
-        FROM dws_loan_daily_snapshot
-        WHERE stat_date = DATE '{f["stat_date"]}'
-          AND loan_status IN ('NORMAL','OVERDUE')
-    """,
-    "approval_rate": lambda f: f"""
-        SELECT SUM(CASE WHEN apply_status='APPROVED' THEN 1 ELSE 0 END) * 1.0 /
-               NULLIF(SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END), 0)
-        FROM dwd_loan_apply
-        WHERE strftime(apply_date, '%Y-%m') = '{f["month"]}'
-    """,
-    "model_v2_ks": lambda f: f"""
-        SELECT AVG(ks) FROM dws_model_monitor_daily
-        WHERE model_name = 'model_v2' AND stat_date = DATE '{f["stat_date"]}'
-    """,
-    "collection_recovery_rate": lambda f: f"""
-        SELECT AVG(CASE WHEN exit_reason = 'recovered' THEN 1.0 ELSE 0.0 END)
-        FROM dwd_collection_case
-        WHERE enter_stage = '{f["enter_stage"]}'
-    """,
+    name: (lambda f, _n=name: _scalar_sql(_n, f))
+    for name in COMPOSERS
 }
