@@ -63,7 +63,15 @@ def _make_entity_linker_node(llm: LLMClient, vector_store: VectorStore):
         if state.parsed_intent is None:
             state.sql_path = "C"
             return state
-        linked, path = await link_entities(state.parsed_intent, vector_store, llm)
+        try:
+            linked, path = await link_entities(state.parsed_intent, vector_store, llm)
+        except Exception as e:  # noqa: BLE001 — LLM timeout / 网络问题不应该炸 LangGraph
+            duration = int((time.time() - t0) * 1000)
+            state.execution_error = f"Entity Linker failed: {e}"
+            state.agent_trace.append(AgentStep(
+                name="Entity Linker", duration_ms=duration, status="failed", summary=str(e),
+            ))
+            return state
         duration = int((time.time() - t0) * 1000)
         state.linked_metrics = linked
         state.sql_path = path
