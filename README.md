@@ -292,6 +292,20 @@ xs-abi web --port 8080
 
 详见 [`docs/superpowers/specs/2026-04-25-xs-abi-phase3-llm-design.md`](docs/superpowers/specs/2026-04-25-xs-abi-phase3-llm-design.md)。
 
+## Phase 4a — A 路径扩展（GROUP BY + 时间序列 + 二维交叉）
+
+把 Phase 3 的 SQL Composer A 路径从单一 scalar 升级到支持：
+
+- 单维趋势（按 month / quarter）
+- 单维分类拆分（product_type / channel / region）
+- 二维交叉（month × dim → multi-line；dim × dim → stacked bar）
+
+不支持的组合自动降级 C 路径（前端"未治理"徽标提示）。
+
+每个 metric 一个 `xs_abi/data/metrics/<name>.py` 模块（~10 LOC）+ 共享 `_build_sql` helper。`xs_abi/data/metric_sql.py` 改成 compat shim，manifest/verify 接口零改动（单一 SOT）。
+
+详见 [`docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md)。
+
 ## 设计与实施文档
 
 - 设计稿：[`docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md`](docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md) — 完整 12 节系统架构（4 层架构 / 9 Agent + Orchestrator / 语义层 / 准确度工程 / 造数 / 沙箱 / 6 周里程碑 / 风险 / 决策摘要）
@@ -299,3 +313,5 @@ xs-abi web --port 8080
 - Phase 2 实施计划：[`docs/superpowers/plans/2026-04-25-phase2-frontend.md`](docs/superpowers/plans/2026-04-25-phase2-frontend.md)
 - Phase 3 实施计划：[`docs/superpowers/plans/2026-04-25-phase3-llm-langgraph.md`](docs/superpowers/plans/2026-04-25-phase3-llm-langgraph.md)
 - Phase 3 UAT 记录：[`docs/superpowers/notes/2026-04-25-phase3-uat.md`](docs/superpowers/notes/2026-04-25-phase3-uat.md)
+- Phase 4a 设计稿：[`docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4a-a-path-extension-design.md)
+- Phase 4a 实施计划：[`docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md`](docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md)
