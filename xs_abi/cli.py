@@ -5,6 +5,21 @@ from pathlib import Path
 
 import typer
 
+
+def _load_env() -> None:
+    """启动前加载 .env，让 LLM_API_KEY 等变量对子模块可见."""
+    env_path = Path.cwd() / ".env"
+    if not env_path.exists():
+        return
+    try:
+        from dotenv import load_dotenv  # type: ignore
+        load_dotenv(env_path, override=False)
+    except ImportError:
+        pass
+
+
+_load_env()
+
 app = typer.Typer(help="XS_ABI 银行消金智能问数系统 CLI")
 schema_app = typer.Typer(help="语义层操作")
 data_app = typer.Typer(help="数据操作")
