@@ -52,8 +52,25 @@ def _get_llm_client():
 def _get_vector_store():
     from xs_abi.llm.vector_store import VectorStore
     store = VectorStore(persist_dir=Path("data/chroma"))
-    if store.count_metrics() == 0:
-        store.index_semantic_layer(load_directory(Path("semantic/models")))
+
+    semantic_dir = Path("semantic/models")
+    yml_files = [
+        p for p in semantic_dir.glob("*.yml")
+        if not p.name.startswith("._")  # 过滤 macOS 资源派生文件
+    ]
+    if not yml_files:
+        return store
+    yml_mtime = max(p.stat().st_mtime for p in yml_files)
+    stamp = Path("data/chroma/.semantic-mtime")
+    needs_reindex = (
+        store.count_metrics() == 0
+        or not stamp.exists()
+        or float(stamp.read_text().strip() or "0") < yml_mtime
+    )
+    if needs_reindex:
+        store.index_semantic_layer(load_directory(semantic_dir))
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(str(yml_mtime))
     return store
 
 
