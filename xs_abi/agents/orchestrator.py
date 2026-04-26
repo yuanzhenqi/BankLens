@@ -73,24 +73,37 @@ def _make_entity_linker_node(llm: LLMClient, vector_store: VectorStore):
 
 def _make_composer_node(llm: LLMClient):
     async def node(state: QueryState) -> QueryState:
+        from xs_abi.data.metrics._builder import UnsupportedDimensions
         t0 = time.time()
         try:
             if state.sql_path == "A":
-                sql, rationale = compose_a(state.parsed_intent, state.linked_metrics)
+                try:
+                    sql, rationale = compose_a(state.parsed_intent, state.linked_metrics)
+                except UnsupportedDimensions as e:
+                    # 降级 C 路径
+                    state.sql_path = "C"
+                    sql, rationale = await compose_c(
+                        state.parsed_intent, state.user_query, llm,
+                    )
+                    rationale = f"A 不支持 → 降级 C · {rationale} (原因: {e})"
             else:
-                sql, rationale = await compose_c(state.parsed_intent, state.user_query, llm)
+                sql, rationale = await compose_c(
+                    state.parsed_intent, state.user_query, llm,
+                )
             state.generated_sql = sql
             state.composer_rationale = rationale
             duration = int((time.time() - t0) * 1000)
             state.agent_trace.append(AgentStep(
                 name="SQL Composer", duration_ms=duration, status="success",
                 summary=rationale,
-                detail={"sql": sql, "path": state.sql_path},
+                detail={"sql": sql, "path": state.sql_path,
+                        "degraded": "降级" in rationale},
             ))
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001 — 真实失败（KeyError / C 路径报错 / 等）
+            duration = int((time.time() - t0) * 1000)
             state.execution_error = f"Composer failed: {e}"
             state.agent_trace.append(AgentStep(
-                name="SQL Composer", duration_ms=int((time.time() - t0) * 1000),
+                name="SQL Composer", duration_ms=duration,
                 status="failed", summary=str(e),
             ))
         return state

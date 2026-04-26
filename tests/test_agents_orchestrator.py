@@ -96,3 +96,42 @@ def test_build_graph_returns_compiled_graph(store):
     graph = build_graph(llm=mock, vector_store=store, db_path=Path("/tmp/x"))
     # LangGraph compiled graph 至少有 invoke / astream 方法
     assert hasattr(graph, "ainvoke") or hasattr(graph, "astream")
+
+
+# ===== Phase 4a: A → C 降级 =====
+
+@pytest.mark.asyncio
+async def test_run_graph_unsupported_dim_falls_back_to_c(store, built_db):
+    """A 路径 metric 命中但维度不支持 → 降级到 C 路径调 LLM."""
+    class _CResp(BaseModel):
+        sql: str
+        rationale: str
+    mock = MockLLMClient(json_responses=[
+        ParsedIntent(metrics=["不良率"], dimensions=["age_group"]),
+        _Rerank(selected="overdue_rate_m3", confidence=0.92,
+               matched_synonym="不良率", reason=""),
+        _CResp(sql="SELECT 1", rationale="不支持的维度，LLM 兜底"),
+    ])
+    finals = []
+    async for u in run_graph("不良率按年龄段拆", db_path=built_db, llm=mock,
+                              vector_store=store):
+        if u.kind == "final_result":
+            finals.append(u.payload)
+    assert len(finals) == 1
+    assert finals[0].path == "C"  # 降级了
+    assert finals[0].certified is False
+
+
+@pytest.mark.asyncio
+async def test_run_graph_unknown_metric_still_fatal(store, built_db):
+    """linked.name 不在 COMPOSERS（治理库都没有）→ KeyError → execution_error."""
+    mock = MockLLMClient(json_responses=[
+        ParsedIntent(metrics=["新建指标"]),
+        _Rerank(selected="not_in_composers", confidence=0.9,
+               matched_synonym="新建指标", reason=""),
+    ])
+    error_updates = []
+    async for u in run_graph("新建指标", db_path=built_db, llm=mock, vector_store=store):
+        if u.kind == "error":
+            error_updates.append(u.payload)
+    assert len(error_updates) >= 1
