@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
 
-from nicegui import ui
+from nicegui import app, ui
 
 from xs_abi.app.api import StateUpdate, run_query
+
+logger = logging.getLogger(__name__)
 from xs_abi.app.components.empty_state import empty_state
 from xs_abi.app.components.result_view import result_view
 from xs_abi.app.components.sidebar_left import sidebar_left
@@ -72,5 +75,21 @@ def index() -> None:
     _build_page()
 
 
+def _warmup() -> None:
+    """启动时预热 bge-m3 + chromadb 向量索引，避免首次 query 报 RustBindingsAPI / 1032 等一过性错误.
+
+    把昂贵的初始化（1.3GB 模型加载 + 索引重建）从 P50 计时里挪走.
+    """
+    print("[warmup] loading bge-m3 + indexing semantic layer ...", flush=True)
+    try:
+        from xs_abi.app.api import _get_vector_store
+        store = _get_vector_store()
+        store.search_metric("warmup", top_k=1)
+        print(f"[warmup] ok: {store.count_metrics()} metrics indexed", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"[warmup] FAILED (服务仍可用): {e}", flush=True)
+
+
 def run(host: str = "127.0.0.1", port: int = 8080, reload: bool = False) -> None:
+    app.on_startup(_warmup)
     ui.run(host=host, port=port, title="XS_ABI 智能问数", reload=reload, show=False)
