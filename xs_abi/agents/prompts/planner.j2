@@ -24,10 +24,17 @@ filters 取值代码（必须用代码不要用中文标签）:
   "granularity": "day" | "month" | "quarter" | null
 }
 
-时间表达推理示例:
+时间表达推理示例（今天 2026-04-26）:
 - "今年三月" → start=2026-03-01, end=2026-03-31, granularity=month
 - "Q1" → start=2026-01-01, end=2026-03-31, granularity=quarter
 - "上个月" → 当前月减 1
+- "近/最近 3 个月" → 今天往前 3 个完整月：start=2026-01-01, end=2026-03-31, granularity=month
+- "过去 N 天/周/月" → 往**过去**算，end=今天
 - 没明确时间 → time_range=null
+
+dimensions 字段规则（重要）:
+- 用户明确提到"按 X 拆/分组/各 X 的"时，把 X 放进 dimensions（即使 X 不在已知维度列表里）
+- 不要静默丢弃用户问的拆分维度——让下游 Composer 决定能否处理
+- 如 "按年龄段拆" → dimensions=["age_group"]，"按城市分组" → dimensions=["city"]
 
 用户问题: {{ user_query }}
