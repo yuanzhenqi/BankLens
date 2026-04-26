@@ -1,7 +1,12 @@
 # XS_ABI 银行消金智能问数系统
 
-> Phase 1 已完成：语义层骨架（4 个 metric）+ DuckDB 造数（12 张表）+ Ground Truth Manifest + 验收脚本.
-> 后续 Phase 2 将加入 LLM agent 编排、向量检索、NL2SQL pipeline、NiceGUI 前端.
+> **当前进度（2026-04-26）：** Phase 4a 完成（A 路径扩展：GROUP BY + 时间序列 + 二维交叉，6 个治理 metric）。Phase 4b（C 路径 Validator + Refiner）规划中——目前 LLM 自由生成的 SQL 还未进入沙箱校验，是已知风险。
+>
+> Phase 1 ✓ 语义层 + DuckDB 造数 + Ground Truth Manifest
+> Phase 2 ✓ NiceGUI 三栏前端 + AG-Grid + ECharts
+> Phase 3 ✓ 真 LLM + LangGraph 编排（Planner / Entity Linker / SQL Composer A+C / Viz Picker）
+> Phase 4a ✓ 单一 SOT 的 6 个 metric composer + A 路径扩展 + A→C 降级
+> Phase 4b ⏳ Validator + Refiner（救活 C 路径，加 SQL 沙箱校验）
 
 ## 快速开始
 
@@ -30,8 +35,9 @@ xs-abi data verify        # 回归验证：✓ 全部通过 20/20
 ### 运行测试
 
 ```bash
-pytest                    # 全套 113 测试
+pytest                    # 全套 248+ mock 测试，秒级
 pytest --cov=xs_abi       # 带覆盖率
+pytest -m llm_real        # 5 个 vcr cassette 重放（无网络）
 ```
 
 ## 项目结构
@@ -262,7 +268,7 @@ python -c "from sentence_transformers import SentenceTransformer; SentenceTransf
 ### 启动
 
 ```bash
-xs-abi build         # 生成 mock DuckDB（约 30s）
+xs-abi data build    # 生成 mock DuckDB（约 30s）
 xs-abi web --port 8080
 ```
 
