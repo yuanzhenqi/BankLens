@@ -8,7 +8,7 @@ entities:
   - name: product
     primary_key: product_type
     description: "贷款产品"
-    synonyms: [产品, 业务品种, 贷款类型]
+    synonyms: [产品域, 产品主表, 产品维表]
 
 datasources:
   - name: dim_product
