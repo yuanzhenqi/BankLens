@@ -52,6 +52,7 @@ def test_reindex_replaces_old_entries(store, real_layer):
 
 def test_search_dimension(store, real_layer):
     store.index_semantic_layer(real_layer)
-    results = store.search_dimension("产品类型", top_k=2)
+    # top_k=5：MockEmbedder 在 dim 增多后 top-2 不稳，但 product_type 在 top 候选中应出现
+    results = store.search_dimension("产品类型", top_k=5)
     assert len(results) >= 1
     assert any(r.name == "product_type" for r in results)

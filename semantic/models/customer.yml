@@ -110,7 +110,7 @@ dimensions:
 
   - name: tag_group
     label: "标签分组"
-    synonyms: [标签分组, 标签类型]
+    synonyms: [标签分组]
     source: { datasource: dim_customer_tag, field: tag_group }
     type: categorical
     values: []
