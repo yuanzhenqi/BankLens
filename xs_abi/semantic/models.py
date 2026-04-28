@@ -46,7 +46,20 @@ class DimensionValue(_Base):
 
 class DimensionSource(_Base):
     datasource: str
-    field: str
+    field: str | None = None
+    expression: str | None = None
+
+    @model_validator(mode="after")
+    def _check_field_or_expression(self) -> "DimensionSource":
+        if not self.field and not self.expression:
+            raise ValueError(
+                "DimensionSource 必须提供 field 或 expression 之一"
+            )
+        if self.field and self.expression:
+            raise ValueError(
+                "DimensionSource 的 field 和 expression 不能同时提供"
+            )
+        return self
 
 
 class Dimension(_Base):
