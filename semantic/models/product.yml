@@ -1,0 +1,54 @@
+# semantic/models/product.yml
+domain: product
+owner: product_ops@bank.com
+version: "1.0.0"
+description: "产品域：产品主表（dim_product）维度声明 — 不直接产出 metric，供其他域 join"
+
+entities:
+  - name: product
+    primary_key: product_type
+    description: "贷款产品"
+    synonyms: [产品, 业务品种, 贷款类型]
+
+datasources:
+  - name: dim_product
+    type: duckdb
+    entity: product
+    description: "产品主表"
+    grain: product
+    fields:
+      - { name: product_type, type: string, description: "CC/CL/AUTO" }
+      - { name: product_name, type: string }
+      - { name: product_category, type: string }
+      - { name: term_months, type: int }
+      - { name: rate_range, type: string }
+
+dimensions:
+  - name: product_category
+    label: "产品大类"
+    synonyms: [产品类别, 产品分类]
+    source: { datasource: dim_product, field: product_category }
+    type: categorical
+    values: []
+
+  - name: term_bin
+    label: "期限段"
+    synonyms: [期限段, 借期分组, 期限分类]
+    source:
+      datasource: dim_product
+      expression: |
+        CASE WHEN term_months < 12 THEN '短期(<12)'
+             WHEN term_months <= 36 THEN '中期(12-36)'
+             ELSE '长期(>36)' END
+    type: categorical
+    values:
+      - { value: '短期(<12)', label: 短期 }
+      - { value: '中期(12-36)', label: 中期 }
+      - { value: '长期(>36)', label: 长期 }
+
+metrics: []
+
+business_rules:
+  - id: rule_product_category_mapping
+    text: "CC→信用卡类 / CL→消费金融类 / AUTO→抵押类（PoC 简化分类）"
+    applies_to: []
