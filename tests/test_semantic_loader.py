@@ -78,13 +78,14 @@ def test_load_real_asset_quality():
     assert set(names) == {
         "overdue_rate_m3", "new_loan_amount", "principal_balance",
         "approval_rate", "collection_recovery_rate",
+        "overdue_rate_m1", "avg_loan_amount",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]
-    # 契约校验：所有 metric 必须有 owner/certified/version（治理字段）
+    # 契约校验：所有 metric 必须有 owner/certified/version（治理字段；certified 允许 False）
     for d in layer.domains:
         for m in d.metrics:
-            assert m.owner and m.certified and m.version, f"{m.name} 缺治理字段"
+            assert m.owner and m.certified is not None and m.version, f"{m.name} 缺治理字段"
     # 关键 default_filter 固化
     assert layer.get_metric("new_loan_amount").default_filters == ["stat_date = disbursement_date"]
     # region 维度声明存在（lint 前置检查）

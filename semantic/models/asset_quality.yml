@@ -48,6 +48,21 @@ datasources:
       - { name: channel, type: string }
       - { name: apply_status, type: string, description: "APPROVED/REJECTED/PENDING" }
 
+  - name: dwd_repayment_record
+    type: duckdb
+    entity: loan
+    description: "还款流水"
+    grain: repayment_per_period
+    fields:
+      - { name: loan_id, type: string }
+      - { name: repayment_date, type: date }
+      - { name: amount, type: "decimal(18,2)" }
+      - { name: principal, type: "decimal(18,2)" }
+      - { name: interest, type: "decimal(18,2)" }
+      - { name: penalty, type: "decimal(18,2)" }
+      - { name: period_no, type: int }
+      - { name: repayment_type, type: string, description: "normal/early/overdue" }
+
 dimensions:
   - name: product_type
     label: "产品类型"
@@ -91,6 +106,27 @@ dimensions:
     type: time
     grains: [day, week, month, quarter, year]
     default_grain: month
+
+  - name: loan_status
+    label: "贷款状态"
+    synonyms: [贷款状态, 状态]
+    source: { datasource: dws_loan_daily_snapshot, field: loan_status }
+    type: categorical
+    values:
+      - { value: NORMAL, label: 正常, aliases: [正常] }
+      - { value: OVERDUE, label: 逾期, aliases: [逾期] }
+      - { value: CHARGED_OFF, label: 已核销, aliases: [核销] }
+      - { value: CLOSED, label: 已结清, aliases: [结清] }
+
+  - name: repayment_type
+    label: "还款类型"
+    synonyms: [还款方式, 还款类型]
+    source: { datasource: dwd_repayment_record, field: repayment_type }
+    type: categorical
+    values:
+      - { value: normal, label: 正常还款 }
+      - { value: early, label: 提前还款, aliases: [提前还款, 提前结清] }
+      - { value: overdue, label: 逾期还款 }
 
 metrics:
   - name: overdue_rate_m3
@@ -178,6 +214,54 @@ metrics:
     certified: true
     version: "1.0"
 
+  - name: overdue_rate_m1
+    label: "M1+ 逾期率"
+    description: "逾期 30 天及以上本金余额占比"
+    synonyms: [M1逾期率, M1+逾期率, 30+逾期率, 30天以上逾期率]
+    ambiguity_flags:
+      - term: 早期逾期率
+        reason: 业内"早期逾期"可能指 M1 也可能指 FPD30，需澄清
+        clarify_with: "您指的是 M1+（≥30天）还是 FPD30（首期逾期）？"
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN overdue_days >= 30 THEN principal_balance ELSE 0 END)"
+      datasource: dws_loan_daily_snapshot
+    denominator:
+      sql: "SUM(principal_balance)"
+      datasource: dws_loan_daily_snapshot
+    format: percent
+    precision: 4
+    default_filters:
+      - "loan_status IN ('NORMAL', 'OVERDUE')"
+    valid_dimensions: [product_type, channel, region, stat_date, loan_status]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "分母剔除已核销（loan_status='CHARGED_OFF'）余额"
+
+  - name: avg_loan_amount
+    label: "平均放款金额"
+    description: "当期放款户均金额（按 loan_id 计）"
+    synonyms: [户均放款, 平均放款, 平均借款, 户均贷款金额]
+    type: simple
+    sql: "AVG(loan_amount)"
+    datasource: dws_loan_daily_snapshot
+    format: currency
+    precision: 2
+    default_filters:
+      - "stat_date = disbursement_date"
+    valid_dimensions: [product_type, channel, region, stat_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: false
+    version: "1.0"
+    business_rules:
+      - "户均金额波动大；本 metric 仅返回均值"
+
 joins:
   - name: loan_to_apply
     from: { datasource: dws_loan_daily_snapshot, field: cust_id }
@@ -192,3 +276,6 @@ business_rules:
   - id: rule_approval_rate_scope
     text: "通过率统计排除 apply_status = 'PENDING' 的在途申请"
     applies_to: [approval_rate]
+  - id: rule_repayment_period
+    text: "每笔贷款的还款流水按 period_no 排序代表期次"
+    applies_to: []
