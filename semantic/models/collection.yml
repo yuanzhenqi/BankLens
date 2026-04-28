@@ -21,7 +21,7 @@ datasources:
       - { name: loan_id, type: string }
       - { name: cust_id, type: string }
       - { name: enter_date, type: date }
-      - { name: enter_stage, type: string, description: "M1/M2/M3/M3+" }
+      - { name: enter_stage, type: string, description: "M1/M2/M3" }
       - { name: enter_principal, type: "decimal(18,2)" }
       - { name: exit_date, type: date }
       - { name: exit_reason, type: string, description: "recovered/written_off/escalated/pending" }
@@ -55,6 +55,7 @@ metrics:
     valid_dimensions: [enter_stage]
     valid_grains: [month, quarter]
     default_grain: month
+    owner: collection_ops@bank.com
     certified: true
     version: "1.0"
     business_rules:
