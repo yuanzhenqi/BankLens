@@ -125,7 +125,12 @@ def _check_dimension_source_refs(layer: SemanticLayer) -> list[LintError]:
                     "REF003",
                     f"dimension {dim.name} 引用了未知 datasource: {ds}",
                 ))
-            elif dim.source.field not in ds_fields[ds]:
+                continue
+            # 派生 dim（expression-only）跳过 field 校验；
+            # field XOR expression 由 Pydantic model_validator 保证
+            if dim.source.expression is not None:
+                continue
+            if dim.source.field not in ds_fields[ds]:
                 out.append(LintError(
                     "REF004",
                     f"dimension {dim.name} 字段 {dim.source.field} 不在 {ds} 中",

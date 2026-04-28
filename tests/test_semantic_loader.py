@@ -79,6 +79,7 @@ def test_load_real_asset_quality():
         "overdue_rate_m3", "new_loan_amount", "principal_balance",
         "approval_rate", "collection_recovery_rate",
         "overdue_rate_m1", "avg_loan_amount",
+        "customer_count", "new_customer_count",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]

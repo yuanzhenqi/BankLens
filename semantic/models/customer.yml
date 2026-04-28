@@ -1,0 +1,182 @@
+# semantic/models/customer.yml
+domain: customer
+owner: customer_ops@bank.com
+version: "1.0.0"
+description: "客户域：客户主体 + 客户标签"
+
+entities:
+  - name: customer
+    primary_key: cust_id
+    description: "零售客户"
+    synonyms: [客户, 用户, 持卡人, 借款人]
+  - name: customer_tag
+    primary_key: cust_id
+    description: "客户标签"
+    synonyms: [标签, 客户标签]
+
+datasources:
+  - name: dim_customer
+    type: duckdb
+    entity: customer
+    description: "客户主表"
+    grain: customer
+    fields:
+      - { name: cust_id, type: string }
+      - { name: age, type: int }
+      - { name: gender, type: string, description: "M/F/OTHER" }
+      - { name: city, type: string }
+      - { name: province, type: string }
+      - { name: income_level, type: string, description: "low/mid/high" }
+      - { name: credit_score_bin, type: int, description: "1-5,数值小信用差" }
+      - { name: register_date, type: date }
+
+  - name: dim_customer_tag
+    type: duckdb
+    entity: customer_tag
+    description: "客户标签（多标签 + 时效）"
+    grain: customer_tag_period
+    fields:
+      - { name: cust_id, type: string }
+      - { name: tag_group, type: string, description: "标签分组" }
+      - { name: tag_value, type: string }
+      - { name: effective_date, type: date }
+      - { name: expire_date, type: date }
+
+dimensions:
+  - name: age_bin
+    label: "年龄段"
+    synonyms: [年龄段, 年龄分布, 年龄分组]
+    source:
+      datasource: dim_customer
+      expression: |
+        CASE WHEN age < 25 THEN '<25'
+             WHEN age < 35 THEN '25-35'
+             WHEN age < 45 THEN '35-45'
+             WHEN age < 55 THEN '45-55'
+             ELSE '55+' END
+    type: categorical
+    values:
+      - { value: '<25', label: 25岁以下 }
+      - { value: '25-35', label: '25-35岁' }
+      - { value: '35-45', label: '35-45岁' }
+      - { value: '45-55', label: '45-55岁' }
+      - { value: '55+', label: 55岁以上 }
+
+  - name: gender
+    label: "性别"
+    synonyms: [性别]
+    source: { datasource: dim_customer, field: gender }
+    type: categorical
+    values:
+      - { value: M, label: 男, aliases: [男, 男性] }
+      - { value: F, label: 女, aliases: [女, 女性] }
+      - { value: OTHER, label: 其他 }
+
+  - name: province
+    label: "客户省份"
+    synonyms: [客户省份, 客户所在省, 客户所在省份]
+    source: { datasource: dim_customer, field: province }
+    type: categorical
+    values: []
+
+  - name: city
+    label: "城市"
+    synonyms: [城市, 客户城市]
+    source: { datasource: dim_customer, field: city }
+    type: categorical
+    values: []
+
+  - name: income_level
+    label: "收入水平"
+    synonyms: [收入水平, 收入段, 收入分层]
+    source: { datasource: dim_customer, field: income_level }
+    type: categorical
+    values:
+      - { value: low, label: 低收入 }
+      - { value: mid, label: 中收入 }
+      - { value: high, label: 高收入 }
+
+  - name: credit_score_bin
+    label: "信用分段"
+    synonyms: [信用分段, 信用等级, 风险分段]
+    source: { datasource: dim_customer, field: credit_score_bin }
+    type: categorical
+    values:
+      - { value: '1', label: 1段（差） }
+      - { value: '2', label: 2段 }
+      - { value: '3', label: 3段 }
+      - { value: '4', label: 4段 }
+      - { value: '5', label: 5段（优） }
+
+  - name: tag_group
+    label: "标签分组"
+    synonyms: [标签分组, 标签类型]
+    source: { datasource: dim_customer_tag, field: tag_group }
+    type: categorical
+    values: []
+
+  - name: register_date
+    label: "注册日期"
+    synonyms: [注册日期, 注册时间, 开户日期]
+    source: { datasource: dim_customer, field: register_date }
+    type: time
+    grains: [day, week, month, quarter, year]
+    default_grain: month
+
+metrics:
+  - name: customer_count
+    label: "客户数"
+    description: "客户主体唯一计数"
+    synonyms: [客户数, 客户人数, 用户数, 客户规模]
+    ambiguity_flags:
+      - term: 活跃客户数
+        reason: '"活跃" 业内有多种定义（30天/90天有交易等）'
+        clarify_with: "您指的是注册客户数还是某段时间内有交易的客户数？"
+    type: simple
+    sql: "COUNT(DISTINCT cust_id)"
+    datasource: dim_customer
+    format: number
+    precision: 0
+    valid_dimensions: [age_bin, gender, province, city, income_level, credit_score_bin, register_date, tag_group]
+    valid_grains: [day, week, month, quarter, year]
+    default_grain: month
+    owner: customer_ops@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "默认按 register_date <= 统计日 计入存量；不剔除注销客户（造数无注销字段）"
+
+  - name: new_customer_count
+    label: "新增客户数"
+    description: "当期新注册的客户数"
+    synonyms: [新客数, 新注册客户, 新增用户数, 拉新数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dim_customer
+    format: number
+    precision: 0
+    valid_dimensions: [age_bin, gender, province, city, income_level, register_date]
+    valid_grains: [day, week, month, quarter, year]
+    default_grain: month
+    owner: customer_ops@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "以 register_date 落在统计期为准"
+
+joins:
+  - name: customer_to_tag
+    from: { datasource: dim_customer, field: cust_id }
+    to: { datasource: dim_customer_tag, field: cust_id }
+    type: one_to_many
+
+business_rules:
+  - id: rule_active_customer
+    text: "活跃客户 = 当期内有放款或还款记录的 cust_id（PoC 不实现 active_customer_count，但保留定义供 C 路径 LLM 参考）"
+    applies_to: [customer_count]
+  - id: rule_age_bin_definition
+    text: "年龄段口径：<25 / 25-35 / 35-45 / 45-55 / 55+ 共 5 段"
+    applies_to: [customer_count, new_customer_count]
+  - id: rule_register_window
+    text: "新客获取统计以 register_date 落在统计期内为准"
+    applies_to: [new_customer_count]
