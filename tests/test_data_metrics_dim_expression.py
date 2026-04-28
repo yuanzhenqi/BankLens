@@ -3,14 +3,8 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
-import pytest
-
 from xs_abi.agents.state import ParsedIntent
-from xs_abi.data.metrics._builder import (
-    MetricSpec,
-    UnsupportedDimensions,
-    build_sql,
-)
+from xs_abi.data.metrics._builder import MetricSpec, build_sql
 
 
 def test_build_sql_with_expression_dim():
