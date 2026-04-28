@@ -75,7 +75,10 @@ def test_load_real_asset_quality():
     from xs_abi.semantic.loader import load_directory
     layer = load_directory(Path("semantic/models"))
     names = layer.all_metric_names()
-    assert set(names) == {"overdue_rate_m3", "new_loan_amount", "principal_balance", "approval_rate"}
+    assert set(names) == {
+        "overdue_rate_m3", "new_loan_amount", "principal_balance",
+        "approval_rate", "collection_recovery_rate",
+    }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]
     # 契约校验：所有 metric 必须有 owner/certified/version（治理字段）
