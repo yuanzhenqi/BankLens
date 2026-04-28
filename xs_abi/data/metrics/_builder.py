@@ -31,6 +31,10 @@ class MetricSpec:
     valid_filter_values: Mapping[str, frozenset[str]] = field(
         default_factory=lambda: MappingProxyType({})
     )
+    # 派生 dim → SQL 表达式（如 age_bin → 'CASE WHEN age < 25 ...'）；未列入的 dim 用字段名.
+    dim_expressions: Mapping[str, str] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
 
 def _validate_filter_value(spec: MetricSpec, key: str, value: str) -> None:
@@ -82,7 +86,12 @@ def build_sql(spec: MetricSpec, intent: ParsedIntent) -> str:
             raise UnsupportedDimensions(
                 f"{spec.name} 不支持按 {dim} 拆分（valid_dimensions={spec.valid_dimensions}）"
             )
-        selects.append(dim)
+        # 派生 dim：用 expression AS 别名；非派生 dim：直接用字段名
+        expr = spec.dim_expressions.get(dim)
+        if expr:
+            selects.append(f"{expr} AS {dim}")
+        else:
+            selects.append(dim)
         group_cols.append(dim)
 
     # 3. 主聚合表达式
