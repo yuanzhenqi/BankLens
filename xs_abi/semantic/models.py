@@ -108,7 +108,7 @@ class Metric(_Base):
     valid_grains: list[str] = PydField(default_factory=list)
     default_grain: str = ""
     owner: str = ""
-    certified: bool = False
+    certified: bool   # 必须显式声明 true/false（避免遗漏 governance 字段）
     version: str
     business_rules: list[str] = PydField(default_factory=list)
     examples: list[dict] = PydField(default_factory=list)
