@@ -1,0 +1,62 @@
+# semantic/models/collection.yml
+domain: collection
+owner: collection_ops@bank.com
+version: "0.1.0"
+description: "催收域：催收案件 + 催收行为（PoC 占位 — Phase 4c 扩充时完整化）"
+
+entities:
+  - name: collection_case
+    primary_key: case_id
+    description: "催收案件"
+    synonyms: [催收案件, 催收单]
+
+datasources:
+  - name: dwd_collection_case
+    type: duckdb
+    entity: collection_case
+    description: "催收案件主表"
+    grain: case
+    fields:
+      - { name: case_id, type: string }
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: enter_date, type: date }
+      - { name: enter_stage, type: string, description: "M1/M2/M3/M3+" }
+      - { name: enter_principal, type: "decimal(18,2)" }
+      - { name: exit_date, type: date }
+      - { name: exit_reason, type: string, description: "recovered/written_off/escalated/pending" }
+      - { name: recovered_amount, type: "decimal(18,2)" }
+
+dimensions:
+  - name: enter_stage
+    label: "催收 stage"
+    synonyms: [催收阶段, 进入 stage, 入催 stage]
+    source: { datasource: dwd_collection_case, field: enter_stage }
+    type: categorical
+    values:
+      - { value: M1, label: M1 }
+      - { value: M2, label: M2 }
+      - { value: M3, label: M3 }
+
+metrics:
+  - name: collection_recovery_rate
+    label: "催收回收率"
+    description: "催收 stage 内成功催回的案件占比"
+    synonyms: [催回率, 催收成功率, 回款率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN exit_reason = 'recovered' THEN 1 ELSE 0 END)"
+      datasource: dwd_collection_case
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwd_collection_case
+    format: percent
+    precision: 4
+    valid_dimensions: [enter_stage]
+    valid_grains: [month, quarter]
+    default_grain: month
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "exit_reason='recovered' 视为完全催回（PoC 简化为 0/1，无 partial 状态）"
+      - "exit_reason='escalated' 流向下一 stage 的案件不计入催回"
