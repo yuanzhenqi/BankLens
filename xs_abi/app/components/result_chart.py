@@ -1,7 +1,7 @@
 """ECharts 图表 + Viz Picker 规则.
 
-Phase 2 支持 4 种图：kpi / line / bar / table（兜底降级）.
-ECharts option 是 dict，NiceGUI 的 ui.echart 直接接受.
+Phase 4c 支持 7 种图：kpi / bignumber / line / bar / bar_stacked / pie / funnel
++ table 兜底降级。ECharts option 是 dict，NiceGUI 的 ui.echart 直接接受。
 """
 from __future__ import annotations
 
@@ -16,45 +16,93 @@ def build_echart_option(
     """构造 ECharts option dict. 见前端 spec §5.2 Viz Picker 规则."""
     if chart_type == "table":
         return {"_skip": True}
-
     if chart_type == "kpi":
-        if rows and len(rows[0]) >= 1:
-            value = rows[0][0]
-            text = _format_value(value)
-        else:
-            text = "—"
-        return {
-            "graphic": [{
-                "type": "text",
-                "left": "center",
-                "top": "middle",
-                "style": {
-                    "text": text,
-                    "fontSize": 48,
-                    "fontWeight": "bold",
-                    "fill": COLORS["primary"],
-                },
-            }],
-        }
-
+        return _kpi_option(columns, rows)
+    if chart_type == "bignumber":
+        return _bignumber_option(columns, rows)
     if chart_type == "line":
-        x_data = [str(row[0]) for row in rows]
-        y_data = [row[1] if len(row) > 1 else None for row in rows]
-        return {
-            "xAxis": {"type": "category", "data": x_data},
-            "yAxis": {"type": "value"},
-            "series": [{
-                "type": "line",
-                "data": y_data,
-                "smooth": False,
-                "lineStyle": {"color": COLORS["primary"]},
-                "itemStyle": {"color": COLORS["primary"]},
-            }],
-            "tooltip": {"trigger": "axis"},
-            "grid": {"top": 20, "bottom": 40, "left": 50, "right": 20},
-        }
-
+        return _line_option(columns, rows)
     if chart_type == "bar":
+        return _bar_option(columns, rows, stacked=False)
+    if chart_type == "bar_stacked":
+        return _bar_option(columns, rows, stacked=True)
+    if chart_type == "pie":
+        return _pie_option(columns, rows)
+    if chart_type == "funnel":
+        return _funnel_option(columns, rows)
+    return {"_skip": True}
+
+
+def _kpi_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
+    """KPI 单值（fontSize=48）."""
+    if rows and len(rows[0]) >= 1:
+        value = rows[0][0]
+        text = _format_value(value)
+    else:
+        text = "—"
+    return {
+        "graphic": [{
+            "type": "text",
+            "left": "center",
+            "top": "middle",
+            "style": {
+                "text": text,
+                "fontSize": 48,
+                "fontWeight": "bold",
+                "fill": COLORS["primary"],
+            },
+        }],
+    }
+
+
+def _bignumber_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
+    """大字号 KPI（PoC 阶段不做同/环比，仅大字号 fontSize=64）."""
+    if not rows or len(rows[0]) < 1:
+        return {"_skip": True}
+    value = rows[0][0]
+    text = _format_value(value)
+    return {
+        "graphic": [{
+            "type": "text",
+            "left": "center",
+            "top": "middle",
+            "style": {
+                "text": text,
+                "fontSize": 64,
+                "fontWeight": "bold",
+                "fill": COLORS["primary"],
+            },
+        }],
+    }
+
+
+def _line_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
+    """折线图."""
+    x_data = [str(row[0]) for row in rows]
+    y_data = [row[1] if len(row) > 1 else None for row in rows]
+    return {
+        "xAxis": {"type": "category", "data": x_data},
+        "yAxis": {"type": "value"},
+        "series": [{
+            "type": "line",
+            "data": y_data,
+            "smooth": False,
+            "lineStyle": {"color": COLORS["primary"]},
+            "itemStyle": {"color": COLORS["primary"]},
+        }],
+        "tooltip": {"trigger": "axis"},
+        "grid": {"top": 20, "bottom": 40, "left": 50, "right": 20},
+    }
+
+
+def _bar_option(
+    columns: list[str], rows: list[list], stacked: bool = False,
+) -> dict[str, Any]:
+    """柱状图：默认普通柱；stacked=True 且三列时为堆叠柱（[dim1, dim2, value]）."""
+    if not rows:
+        return {"_skip": True}
+    if not stacked or len(columns) < 3:
+        # 单维 bar — 行为与重构前 byte-equal
         x_data = [str(row[0]) for row in rows]
         y_data = [row[1] if len(row) > 1 else None for row in rows]
         return {
@@ -68,7 +116,91 @@ def build_echart_option(
             "tooltip": {"trigger": "axis"},
             "grid": {"top": 20, "bottom": 40, "left": 50, "right": 20},
         }
+    # 堆叠：[dim1, dim2, value]
+    dim1_vals = sorted({r[0] for r in rows})
+    dim2_vals = sorted({r[1] for r in rows})
+    series = []
+    for d2 in dim2_vals:
+        s_data = []
+        for d1 in dim1_vals:
+            v = next((r[2] for r in rows if r[0] == d1 and r[1] == d2), 0)
+            s_data.append(v)
+        series.append({
+            "name": str(d2),
+            "type": "bar",
+            "stack": "total",
+            "data": s_data,
+        })
+    return {
+        "xAxis": {"type": "category", "data": [str(d) for d in dim1_vals]},
+        "yAxis": {"type": "value"},
+        "series": series,
+        "legend": {"data": [str(d) for d in dim2_vals]},
+        "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
+        "grid": {"top": 40, "bottom": 40, "left": 50, "right": 20},
+    }
 
+
+def _pie_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
+    """环形饼图 — 单维分类构成；中心显示总数."""
+    if not rows or len(columns) < 2:
+        return {"_skip": True}
+    data = [{"name": str(r[0]), "value": r[1]} for r in rows]
+    total = sum(r[1] for r in rows if r[1] is not None)
+    return {
+        "tooltip": {"trigger": "item", "formatter": "{b}: {c} ({d}%)"},
+        "legend": {"orient": "vertical", "right": 10, "top": "middle"},
+        "series": [{
+            "type": "pie",
+            "radius": ["40%", "70%"],
+            "center": ["40%", "50%"],
+            "label": {"formatter": "{b}\n{d}%"},
+            "data": data,
+        }],
+        "graphic": [{
+            "type": "text",
+            "left": "40%",
+            "top": "middle",
+            "style": {
+                "text": _format_value(total),
+                "textAlign": "center",
+                "fontSize": 18,
+                "fontWeight": "bold",
+                "fill": COLORS["primary"],
+            },
+        }],
+    }
+
+
+def _funnel_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
+    """漏斗图 — stage 流失；按值降序自动排序."""
+    if not rows or len(columns) < 2:
+        return {"_skip": True}
+    sorted_rows = sorted(rows, key=lambda r: r[1] or 0, reverse=True)
+    data = [{"name": str(r[0]), "value": r[1]} for r in sorted_rows]
+    return {
+        "tooltip": {"trigger": "item", "formatter": "{b}: {c}"},
+        "series": [{
+            "type": "funnel",
+            "left": "10%",
+            "top": 20,
+            "bottom": 20,
+            "width": "80%",
+            "min": 0,
+            "sort": "descending",
+            "gap": 2,
+            "label": {"show": True, "position": "inside"},
+            "labelLine": {
+                "length": 10,
+                "lineStyle": {"width": 1, "type": "solid"},
+            },
+            "data": data,
+        }],
+    }
+
+
+def _table_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
+    """表格兜底 — 不画图，由调用方降级渲染表格."""
     return {"_skip": True}
 
 
