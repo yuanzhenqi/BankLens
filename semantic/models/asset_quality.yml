@@ -262,12 +262,7 @@ metrics:
     business_rules:
       - "户均金额波动大；本 metric 仅返回均值"
 
-joins:
-  - name: loan_to_apply
-    from: { datasource: dws_loan_daily_snapshot, field: cust_id }
-    to: { datasource: dwd_loan_apply, field: cust_id }
-    type: many_to_many
-    description: "通过 cust_id 间接关联"
+joins: []
 
 business_rules:
   - id: rule_m3_definition
