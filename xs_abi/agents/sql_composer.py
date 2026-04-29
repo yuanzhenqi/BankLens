@@ -60,6 +60,62 @@ CREATE TABLE dwd_collection_case (
     case_id STRING, loan_id STRING, enter_stage STRING,
     exit_reason STRING, enter_date DATE, exit_date DATE
 );
+
+-- 客户主表
+CREATE TABLE dim_customer (
+    cust_id STRING, age INT, gender STRING,
+    city STRING, province STRING, income_level STRING,
+    credit_score_bin INT, register_date DATE
+);
+
+-- 客户标签
+CREATE TABLE dim_customer_tag (
+    cust_id STRING, tag_group STRING, tag_value STRING,
+    effective_date DATE, expire_date DATE
+);
+
+-- 产品主表
+CREATE TABLE dim_product (
+    product_type STRING, product_name STRING,
+    product_category STRING, term_months INT, rate_range STRING
+);
+
+-- 还款流水
+CREATE TABLE dwd_repayment_record (
+    loan_id STRING, repayment_date DATE,
+    amount DECIMAL(18,2), principal DECIMAL(18,2),
+    interest DECIMAL(18,2), penalty DECIMAL(18,2),
+    period_no INT, repayment_type STRING
+);
+
+-- 模型评分
+CREATE TABLE dwd_model_score (
+    apply_id STRING, cust_id STRING,
+    model_name STRING, model_version STRING,
+    score DOUBLE, score_bin INT, score_date DATE
+);
+
+-- 策略决策
+CREATE TABLE dwd_strategy_decision (
+    apply_id STRING, cust_id STRING,
+    strategy_name STRING, strategy_version STRING,
+    rule_hit STRING, decision STRING, decision_date DATE
+);
+
+-- 特征值
+CREATE TABLE dwd_feature_value (
+    cust_id STRING, apply_date DATE,
+    feature_name STRING, feature_value DOUBLE,
+    feature_value_str STRING, feature_bin INT
+);
+
+-- 催收行为
+CREATE TABLE dwd_collection_action (
+    action_id STRING, case_id STRING,
+    action_date DATE, action_type STRING,
+    contact_result STRING,
+    promise_date DATE, promise_amount DECIMAL(18,2)
+);
 """.strip()
 
 
