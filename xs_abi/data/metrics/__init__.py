@@ -9,6 +9,7 @@ from xs_abi.data.metrics.collection_case_count import compose as _collection_cas
 from xs_abi.data.metrics.collection_recovery_rate import compose as _collection_recovery_rate
 from xs_abi.data.metrics.customer_count import compose as _customer_count
 from xs_abi.data.metrics.model_ks import compose as _model_ks
+from xs_abi.data.metrics.model_psi import compose as _model_psi
 from xs_abi.data.metrics.new_customer_count import compose as _new_customer_count
 from xs_abi.data.metrics.new_loan_amount import compose as _new_loan_amount
 from xs_abi.data.metrics.overdue_rate_m1 import compose as _overdue_rate_m1
@@ -25,6 +26,7 @@ COMPOSERS = {
     "reject_rate": _reject_rate,
     "model_ks": _model_ks,
     "model_v2_ks": _model_ks,  # 临时双名兼容，下版删
+    "model_psi": _model_psi,
     "collection_recovery_rate": _collection_recovery_rate,
     "collection_case_count": _collection_case_count,
     "apply_count": _apply_count,
