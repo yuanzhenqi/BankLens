@@ -28,3 +28,8 @@ CUSTOMER_FILTER_VALUES = MappingProxyType({
     "income_level": frozenset({"low", "mid", "high"}),
     "credit_score_bin": frozenset({"1", "2", "3", "4", "5"}),
 })
+
+# 模型监控表合法过滤值
+MODEL_MONITOR_FILTER_VALUES = MappingProxyType({
+    "model_name": frozenset({"model_v1", "model_v2", "model_v3"}),
+})

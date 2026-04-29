@@ -99,13 +99,31 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "tolerance": 0.005,
         })
 
-    # === KS 衰减（model_v2，2 个时间点）===
+    # === KS 衰减（model_v2 既有 2 个切片改名 + 加 model_v1/v3 各 1 个）===
     for d in ["2025-12-31", "2026-03-31"]:
-        filters = {"stat_date": d}
-        sql = METRIC_SQL["model_v2_ks"](filters)
+        filters = {"stat_date": d, "model_name": "model_v2"}
+        sql = METRIC_SQL["model_ks"](filters)
         val = con.execute(sql).fetchone()[0] or 0.0
         known_values.append({
-            "metric": "model_v2_ks",
+            "metric": "model_ks",
+            "filters": filters,
+            "expected_value": round(float(val), 4),
+            "tolerance": 0.02,
+        })
+    # 加 model_v1 / model_v3 各 1 个新切片
+    for model in ["model_v1", "model_v3"]:
+        filters = {"stat_date": "2026-03-31", "model_name": model}
+        try:
+            sql = METRIC_SQL["model_ks"](filters)
+            row = con.execute(sql).fetchone()
+            val = row[0] if row and row[0] is not None else None
+        except Exception:
+            val = None
+        if val is None:
+            # 造数侧可能没该模型数据，跳过
+            continue
+        known_values.append({
+            "metric": "model_ks",
             "filters": filters,
             "expected_value": round(float(val), 4),
             "tolerance": 0.02,
