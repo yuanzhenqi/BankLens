@@ -65,7 +65,7 @@ def test_manifest_includes_all_metrics_categories(built_db: Path, tmp_path: Path
         "new_loan_amount",
         "principal_balance",
         "approval_rate",
-        "model_v2_ks",
+        "model_ks",
         "collection_recovery_rate",
     }
     assert expected.issubset(metrics), f"missing: {expected - metrics}"
