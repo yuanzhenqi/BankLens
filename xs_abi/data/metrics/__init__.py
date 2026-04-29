@@ -5,6 +5,7 @@ COMPOSERS dict 是 sql_composer.compose_a 的 dispatch 表.
 """
 from xs_abi.data.metrics.apply_count import compose as _apply_count
 from xs_abi.data.metrics.approval_rate import compose as _approval_rate
+from xs_abi.data.metrics.collection_case_count import compose as _collection_case_count
 from xs_abi.data.metrics.collection_recovery_rate import compose as _collection_recovery_rate
 from xs_abi.data.metrics.customer_count import compose as _customer_count
 from xs_abi.data.metrics.model_ks import compose as _model_ks
@@ -25,6 +26,7 @@ COMPOSERS = {
     "model_ks": _model_ks,
     "model_v2_ks": _model_ks,  # 临时双名兼容，下版删
     "collection_recovery_rate": _collection_recovery_rate,
+    "collection_case_count": _collection_case_count,
     "apply_count": _apply_count,
     "customer_count": _customer_count,
     "new_customer_count": _new_customer_count,

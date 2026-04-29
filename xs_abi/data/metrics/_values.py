@@ -20,6 +20,7 @@ APPLY_FILTER_VALUES = MappingProxyType({
 # 催收表（dwd_collection_case）
 COLLECTION_FILTER_VALUES = MappingProxyType({
     "enter_stage": frozenset({"M1", "M2", "M3"}),
+    "product_type": frozenset({"CC", "CL", "AUTO"}),
 })
 
 # 客户表合法过滤值
