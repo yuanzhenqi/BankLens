@@ -17,6 +17,16 @@ from xs_abi.llm.base import LLMClient
 
 _TIME_HINTS = ("date", "month", "year", "quarter", "时间", "日期", "月")
 
+# Phase 4c：饼图候选维度（单维分类构成 ≤10）
+_PIE_DIMS = {
+    "product_type", "channel", "region", "gender", "income_level",
+    "age_bin", "credit_score_bin", "tag_group", "exit_reason",
+    "decision", "score_bin", "model_name", "loan_status",
+}
+
+# Phase 4c：漏斗候选维度（stage 流失类）
+_FUNNEL_DIMS = {"enter_stage", "decision", "apply_status", "exit_reason"}
+
 
 class _VizResponse(BaseModel):
     chart_type: str
@@ -40,11 +50,40 @@ def pick_viz(
     return _llm_fallback(columns, rows, user_query, llm)
 
 
+def _rule_funnel(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
+    """stage 类维度（M1→M2→M3 或 APPLY/REJECT/PENDING）+ 单数值 → funnel."""
+    if len(columns) == 2 and rows and columns[0] in _FUNNEL_DIMS:
+        from xs_abi.app.components.result_chart import build_echart_option
+        return "funnel", build_echart_option(columns, rows, "funnel")
+    return None
+
+
+def _rule_pie(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
+    """单维分类（categorical）+ 单数值 + 行数 ≤ 10 → pie."""
+    if len(columns) == 2 and 1 <= len(rows) <= 10 and columns[0] in _PIE_DIMS:
+        from xs_abi.app.components.result_chart import build_echart_option
+        return "pie", build_echart_option(columns, rows, "pie")
+    return None
+
+
+def _rule_bar_stacked(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
+    """二维拆分（dim × dim × value，三列）→ bar_stacked."""
+    if len(columns) == 3 and rows:
+        from xs_abi.app.components.result_chart import build_echart_option
+        return "bar_stacked", build_echart_option(columns, rows, "bar_stacked")
+    return None
+
+
 def _try_rules(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
     n_rows = len(rows)
     n_cols = len(columns)
     if n_rows == 0 or n_cols == 0:
         return None
+    # Phase 4c 新规则（优先级更精确：funnel > pie > bar_stacked > 现有）
+    for rule in (_rule_funnel, _rule_pie, _rule_bar_stacked):
+        result = rule(columns, rows)
+        if result is not None:
+            return result
     if n_rows == 1 and n_cols == 1:
         return "kpi", {"value": rows[0][0], "label": columns[0]}
     if n_cols == 2 and n_rows <= 50:
@@ -132,5 +171,6 @@ async def _llm_fallback(
         schema=_VizResponse,
         temperature=0.0,
     )
-    chart_type = resp.chart_type if resp.chart_type in ("kpi", "line", "bar", "table") else "table"
+    valid = ("kpi", "bignumber", "line", "bar", "bar_stacked", "pie", "funnel", "table")
+    chart_type = resp.chart_type if resp.chart_type in valid else "table"
     return chart_type, _table_option(columns, rows)

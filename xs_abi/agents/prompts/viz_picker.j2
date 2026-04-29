@@ -4,6 +4,14 @@
 列名: {{ columns_json }}
 前 5 行: {{ rows_preview_json }}
 
-候选: kpi（单值卡片）/ line（折线，时间序列）/ bar（柱状，分类对比）/ table（表格兜底）
+chart_type 必须是以下之一：
+- kpi: 单值 KPI（默认）
+- bignumber: 单值 + 强调对比展示（同 kpi 但字号更大；PoC 阶段无同/环比则等同 kpi）
+- line: 时间序列趋势（横轴是 month/quarter/date）
+- bar: 单维 GROUP BY 分类
+- bar_stacked: 二维 GROUP BY（如月度 × 产品类型）
+- pie: 单维构成（≤10 个分类）
+- funnel: stage 流失（如 M1→M2→M3 催收漏斗）
+- table: 兜底
 
-输出 JSON: {"chart_type": "kpi" | "line" | "bar" | "table", "reason": "<≤20 字>"}
+输出 JSON: {"chart_type": "kpi" | "bignumber" | "line" | "bar" | "bar_stacked" | "pie" | "funnel" | "table", "reason": "<≤20 字>"}

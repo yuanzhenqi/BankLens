@@ -33,10 +33,11 @@ def test_rule_table_for_too_many_rows():
     assert chart_type == "table"
 
 
-def test_rule_table_for_multi_columns():
+def test_rule_bar_stacked_for_multi_columns():
+    """Phase 4c：3 列任何输入都先走 bar_stacked 规则（替代旧的 table 兜底）."""
     rows = [["a", 1, "x"]]
     chart_type, _ = pick_viz(["c1", "c2", "c3"], rows, "?")
-    assert chart_type == "table"
+    assert chart_type == "bar_stacked"
 
 
 @pytest.mark.asyncio
@@ -52,8 +53,8 @@ async def test_llm_fallback_when_no_rule_matches():
 
 # ===== Phase 4a: 二维交叉 =====
 
-def test_multi_line_for_time_x_categorical():
-    """3 列：第 1 列含时间提示 → multi-line（按第 2 列做 series）."""
+def test_bar_stacked_for_time_x_categorical():
+    """3 列：第 1 列含时间提示 → bar_stacked（Phase 4c 新规则优先于旧 multi-line）."""
     rows = [
         ["2026-01", "CC", 100],
         ["2026-01", "CL", 200],
@@ -63,15 +64,14 @@ def test_multi_line_for_time_x_categorical():
         ["2026-03", "CL", 250],
     ]
     chart_type, option = pick_viz(["month", "product_type", "amount"], rows, "?")
-    assert chart_type == "line"
+    assert chart_type == "bar_stacked"
     assert "series" in option
-    assert len(option["series"]) == 2  # CC + CL
     series_names = {s["name"] for s in option["series"]}
     assert series_names == {"CC", "CL"}
 
 
-def test_stacked_bar_for_two_categoricals():
-    """3 列都是分类 → stacked bar（第 1 列 x 轴，第 2 列做 stack）."""
+def test_bar_stacked_for_two_categoricals():
+    """3 列都是分类 → bar_stacked（第 1 列 x 轴，第 2 列做 stack）."""
     rows = [
         ["CC", "ONLINE", 100],
         ["CC", "OFFLINE", 50],
@@ -79,24 +79,50 @@ def test_stacked_bar_for_two_categoricals():
         ["CL", "OFFLINE", 80],
     ]
     chart_type, option = pick_viz(["product_type", "channel", "amount"], rows, "?")
-    assert chart_type == "bar"
+    assert chart_type == "bar_stacked"
     series = option["series"]
     assert all(s.get("stack") == "total" for s in series)
     series_names = {s["name"] for s in series}
     assert series_names == {"ONLINE", "OFFLINE"}
 
 
-def test_multi_line_too_many_rows_falls_back_to_table():
-    """3 列 + 时间，但行数 > 50 → 不画 multi-line。"""
-    rows = [[f"2026-01-{i:02d}", "X", i] for i in range(1, 25)] + [
-        [f"2026-01-{i:02d}", "Y", i] for i in range(1, 28)
-    ]
-    chart_type, _ = pick_viz(["date", "category", "value"], rows, "?")
-    assert chart_type == "table"
+# ===== Phase 4c: pie / funnel / bar_stacked 新规则 =====
+
+def test_pick_pie_for_categorical_dim_few_rows():
+    """单维分类（在 _PIE_DIMS 内）+ 单数值 + 行数 ≤ 10 → pie."""
+    chart_type, _ = pick_viz(
+        columns=["product_type", "count"],
+        rows=[["CC", 100], ["CL", 200]],
+        user_query="?",
+    )
+    assert chart_type == "pie"
 
 
-def test_3col_no_time_no_category_match_table():
-    """3 列但行数 > 30 → 也走 table。"""
-    rows = [[f"a{i}", f"b{i}", i] for i in range(35)]
-    chart_type, _ = pick_viz(["c1", "c2", "v"], rows, "?")
-    assert chart_type == "table"
+def test_pick_funnel_for_stage_dim():
+    """stage 类维度（enter_stage） + 单数值 → funnel."""
+    chart_type, _ = pick_viz(
+        columns=["enter_stage", "count"],
+        rows=[["M1", 100], ["M2", 50], ["M3", 10]],
+        user_query="?",
+    )
+    assert chart_type == "funnel"
+
+
+def test_pick_bar_stacked_for_three_columns():
+    """三列 → bar_stacked."""
+    chart_type, _ = pick_viz(
+        columns=["month", "product_type", "amount"],
+        rows=[["2026-01", "CC", 100], ["2026-01", "CL", 200]],
+        user_query="?",
+    )
+    assert chart_type == "bar_stacked"
+
+
+def test_pick_funnel_takes_precedence_over_pie():
+    """exit_reason 同时在 _PIE_DIMS 和 _FUNNEL_DIMS — funnel 应胜出（更精确）."""
+    chart_type, _ = pick_viz(
+        columns=["exit_reason", "count"],
+        rows=[["recovered", 100], ["written_off", 30]],
+        user_query="?",
+    )
+    assert chart_type == "funnel"
