@@ -1,14 +1,18 @@
 # semantic/models/collection.yml
 domain: collection
 owner: collection_ops@bank.com
-version: "0.1.0"
-description: "催收域：催收案件 + 催收行为（PoC 占位 — Phase 4c 扩充时完整化）"
+version: "1.0.0"
+description: "催收域：催收案件（dwd_collection_case）+ 催收行为（dwd_collection_action）"
 
 entities:
   - name: collection_case
     primary_key: case_id
     description: "催收案件"
     synonyms: [催收案件, 催收单]
+  - name: collection_action
+    primary_key: action_id
+    description: "催收行为"
+    synonyms: [催收行为, 催收动作]
 
 datasources:
   - name: dwd_collection_case
@@ -27,6 +31,21 @@ datasources:
       - { name: exit_reason, type: string, description: "recovered/written_off/escalated/pending" }
       - { name: recovered_amount, type: "decimal(18,2)" }
 
+  - name: dwd_collection_action
+    type: duckdb
+    entity: collection_action
+    description: "催收行为流水"
+    grain: collection_action
+    fields:
+      - { name: action_id, type: string }
+      - { name: case_id, type: string }
+      - { name: action_date, type: date }
+      - { name: action_type, type: string, description: "call/sms/letter/visit" }
+      - { name: contact_result, type: string }
+      - { name: promise_date, type: date }
+      - { name: promise_amount, type: "decimal(18,2)" }
+      - { name: collector_id, type: string }
+
 dimensions:
   - name: enter_stage
     label: "催收 stage"
@@ -37,6 +56,36 @@ dimensions:
       - { value: M1, label: M1 }
       - { value: M2, label: M2 }
       - { value: M3, label: M3 }
+
+  - name: exit_reason
+    label: "退出原因"
+    synonyms: [退出原因, 出催原因, 案件结果]
+    source: { datasource: dwd_collection_case, field: exit_reason }
+    type: categorical
+    values:
+      - { value: recovered, label: 已催回, aliases: [已催回, 全额催回] }
+      - { value: written_off, label: 已核销 }
+      - { value: escalated, label: 已升级 }
+      - { value: pending, label: 处理中 }
+
+  - name: action_type
+    label: "催收行为类型"
+    synonyms: [催收方式, 催收手段]
+    source: { datasource: dwd_collection_action, field: action_type }
+    type: categorical
+    values:
+      - { value: call, label: 电话, aliases: [电话, 电催] }
+      - { value: sms, label: 短信 }
+      - { value: letter, label: 信件 }
+      - { value: visit, label: 上门 }
+
+  - name: enter_date
+    label: "入催日期"
+    synonyms: [入催日期, 进入催收日期]
+    source: { datasource: dwd_collection_case, field: enter_date }
+    type: time
+    grains: [day, week, month, quarter, year]
+    default_grain: month
 
 metrics:
   - name: collection_recovery_rate
@@ -52,7 +101,7 @@ metrics:
       datasource: dwd_collection_case
     format: percent
     precision: 4
-    valid_dimensions: [enter_stage]
+    valid_dimensions: [enter_stage, product_type, enter_date]
     valid_grains: [month, quarter]
     default_grain: month
     owner: collection_ops@bank.com
@@ -61,3 +110,39 @@ metrics:
     business_rules:
       - "exit_reason='recovered' 视为完全催回（PoC 简化为 0/1，无 partial 状态）"
       - "exit_reason='escalated' 流向下一 stage 的案件不计入催回"
+
+  - name: collection_case_count
+    label: "催收案件数"
+    description: "进入催收的案件数"
+    synonyms: [催收数, 催收案件量, 入催数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_collection_case
+    format: number
+    precision: 0
+    valid_dimensions: [enter_stage, product_type, enter_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: collection_ops@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "以 enter_date 落在统计期为准"
+
+joins:
+  - name: case_to_action
+    from: { datasource: dwd_collection_case, field: case_id }
+    to: { datasource: dwd_collection_action, field: case_id }
+    type: one_to_many
+  - name: case_to_loan
+    from: { datasource: dwd_collection_case, field: loan_id }
+    to: { datasource: dws_loan_daily_snapshot, field: loan_id }
+    type: many_to_one
+
+business_rules:
+  - id: rule_recovery_definition
+    text: "exit_reason='recovered' 视为完全催回（PoC 简化为 0/1，无 partial 状态）"
+    applies_to: [collection_recovery_rate]
+  - id: rule_stage_transition
+    text: "M1→M2→M3 单向流转；exit_reason='escalated' 表示升级到下一 stage（不进入 recovered）"
+    applies_to: [collection_recovery_rate]

@@ -82,6 +82,7 @@ def test_load_real_asset_quality():
         "customer_count", "new_customer_count",
         "reject_rate", "apply_count", "strategy_hit_rate",
         "model_ks", "model_psi", "model_auc",
+        "collection_case_count",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]
