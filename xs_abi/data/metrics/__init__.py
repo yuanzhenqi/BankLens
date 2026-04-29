@@ -10,6 +10,7 @@ from xs_abi.data.metrics.new_loan_amount import compose as _new_loan_amount
 from xs_abi.data.metrics.overdue_rate_m1 import compose as _overdue_rate_m1
 from xs_abi.data.metrics.overdue_rate_m3 import compose as _overdue_rate_m3
 from xs_abi.data.metrics.principal_balance import compose as _principal_balance
+from xs_abi.data.metrics.reject_rate import compose as _reject_rate
 
 COMPOSERS = {
     "overdue_rate_m1": _overdue_rate_m1,
@@ -17,6 +18,7 @@ COMPOSERS = {
     "principal_balance": _principal_balance,
     "new_loan_amount": _new_loan_amount,
     "approval_rate": _approval_rate,
+    "reject_rate": _reject_rate,
     "model_v2_ks": _model_v2_ks,
     "collection_recovery_rate": _collection_recovery_rate,
 }
