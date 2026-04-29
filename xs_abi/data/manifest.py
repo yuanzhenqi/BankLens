@@ -142,6 +142,103 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "tolerance": 0.05,  # 案件数量较少，方差大
         })
 
+    # === overdue_rate_m1 (3 切片：总体 + CL + AUTO) ===
+    target_date = "2026-03-31"
+    for filters in [
+        {"stat_date": target_date},
+        {"stat_date": target_date, "product_type": "CL"},
+        {"stat_date": target_date, "product_type": "AUTO"},
+    ]:
+        sql = METRIC_SQL["overdue_rate_m1"](filters)
+        val = con.execute(sql).fetchone()[0] or 0.0
+        known_values.append({
+            "metric": "overdue_rate_m1",
+            "filters": filters,
+            "expected_value": round(float(val), 6),
+            "tolerance": 0.003,
+        })
+
+    # === reject_rate (4 个月) ===
+    for month in ["2025-07", "2025-10", "2026-01", "2026-03"]:
+        filters = {"month": month}
+        sql = METRIC_SQL["reject_rate"](filters)
+        val = con.execute(sql).fetchone()[0] or 0.0
+        known_values.append({
+            "metric": "reject_rate",
+            "filters": filters,
+            "expected_value": round(float(val), 6),
+            "tolerance": 0.005,
+        })
+
+    # === apply_count (4 个月) ===
+    for month in ["2025-07", "2025-10", "2026-01", "2026-03"]:
+        filters = {"month": month}
+        sql = METRIC_SQL["apply_count"](filters)
+        val = con.execute(sql).fetchone()[0] or 0
+        known_values.append({
+            "metric": "apply_count",
+            "filters": filters,
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+
+    # === customer_count (总数 + 4 个 age_bin 切片) ===
+    for filters in [
+        {},
+        {"age_bin": "<25"},
+        {"age_bin": "25-35"},
+        {"age_bin": "35-45"},
+        {"age_bin": "45-55"},
+    ]:
+        try:
+            sql = METRIC_SQL["customer_count"](filters)
+            val = con.execute(sql).fetchone()[0] or 0
+        except Exception:
+            # age_bin 是派生 dim，不是 filter key —— 当前 shim 不支持，跳过
+            continue
+        known_values.append({
+            "metric": "customer_count",
+            "filters": filters,
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+
+    # === new_customer_count (4 个月) ===
+    for month in ["2025-07", "2025-10", "2026-01", "2026-03"]:
+        filters = {"month": month}
+        sql = METRIC_SQL["new_customer_count"](filters)
+        val = con.execute(sql).fetchone()[0] or 0
+        known_values.append({
+            "metric": "new_customer_count",
+            "filters": filters,
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+
+    # === collection_case_count (3 个 stage) ===
+    for stage in ["M1", "M2", "M3"]:
+        filters = {"enter_stage": stage}
+        sql = METRIC_SQL["collection_case_count"](filters)
+        val = con.execute(sql).fetchone()[0] or 0
+        known_values.append({
+            "metric": "collection_case_count",
+            "filters": filters,
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+
+    # === model_psi (3 个 stat_date model_v2) ===
+    for d in ["2025-09-30", "2025-12-31", "2026-03-31"]:
+        filters = {"stat_date": d, "model_name": "model_v2"}
+        sql = METRIC_SQL["model_psi"](filters)
+        val = con.execute(sql).fetchone()[0] or 0.0
+        known_values.append({
+            "metric": "model_psi",
+            "filters": filters,
+            "expected_value": round(float(val), 4),
+            "tolerance": 0.05,
+        })
+
     con.close()
 
     manifest = {
