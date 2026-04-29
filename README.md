@@ -1,13 +1,15 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-04-26）：** Phase 4b 完成（C 路径 Validator + 单轮 Refiner + 前端 error UX）。LLM 生成的 SQL 现在必经 5 项沙箱校验（含 EXPLAIN dry-run），失败用户能在主区看到 ⚠ 卡片。
+> **当前进度（2026-04-29）：** Phase 4c 完成（语义指标库扩充：5 域 / 12 张表全覆盖 / 18 个 metric / 4 个新前端图表 + 派生维度）。
 >
 > Phase 1 ✓ 语义层 + DuckDB 造数 + Ground Truth Manifest
 > Phase 2 ✓ NiceGUI 三栏前端 + AG-Grid + ECharts
 > Phase 3 ✓ 真 LLM + LangGraph 编排（Planner / Entity Linker / SQL Composer A+C / Viz Picker）
 > Phase 4a ✓ 单一 SOT 的 6 个 metric composer + A 路径扩展 + A→C 降级
 > Phase 4b ✓ C 路径 Validator + 单轮 Refiner + 前端 error UX
-> Phase 4c ⏳ Benchmark 30 题评测集 + Golden SQL 库
+> **Phase 4c ✓ 语义指标库扩充（5 域 / 18 metric / 4 个新图表 / 派生维度）**
+> Phase 4d ⏳ Critic agent（PII 误匹配等）
+> Phase 4e ⏳ Benchmark 30 题评测集 + Golden SQL 库（推后）
 
 ## 快速开始
 
@@ -87,31 +89,33 @@ docs/superpowers/             # 设计稿与实施 plan
 
 ## 已实现的业务故事
 
-造数脚本注入了 4 个可在 SQL 里复现的业务故事：
+造数脚本注入了 4 个可在 SQL 里复现的业务故事；Phase 4c 之后这些故事都能直接用语义指标问出来，不用再手写 SQL：
 
-| 故事 | 实现 | 在数据里怎么看 |
+| 故事 | 实现 | 在数据里怎么看（Phase 4c 后） |
 |---|---|---|
-| **Vintage 违约率爬坡** | `default_hazard(mob)` = `peak × (1 - exp(-mob/6))` × score × product × channel | `dws_loan_daily_snapshot` 按 disbursement_date 分群，看 M3+ 率随 MOB 变化 |
-| **PSI 漂移** | 2025-09 起新渠道导致 age 均值下降 1.6 岁 | `dwd_feature_value` 按 apply_date 月度对比 age 分布 |
-| **模型衰减** | model_v2 KS 从 2026-01 起 90 天内 0.38 → 0.28 线性衰减 | `dws_model_monitor_daily` model_v2 KS 时间序列 |
-| **催收 stage 漏斗** | M1 催回 70%，M2 45%，M3 18% | `dwd_collection_case` 按 enter_stage 聚合 exit_reason |
+| **Vintage 违约率爬坡** | `default_hazard(mob)` = `peak × (1 - exp(-mob/6))` × score × product × channel | 问 "近 12 月 M3+ 趋势" → metric `overdue_rate_m3` granularity=month；或按 MOB 分群仍可走 SQL 探索 |
+| **PSI 漂移** | 2025-09 起新渠道导致 age 均值下降 1.6 岁 | 问 "model_v2 PSI 趋势" → metric `model_psi` filter `model_name=model_v2` dim=stat_date |
+| **模型衰减** | model_v2 KS 从 2026-01 起 90 天内 0.38 → 0.28 线性衰减 | 问 "model_v2 KS 衰减" → metric `model_ks` dim=stat_date filter `model_name=model_v2` |
+| **催收 stage 漏斗** | M1 催回 70%，M2 45%，M3 18% | 问 "催收案件按 stage" → metric `collection_case_count` dim=enter_stage（前端 funnel 图） |
 
 ## 业务表清单（12 张）
 
-| 域 | 表 | 行数 |
-|---|---|---|
-| 客户 | dim_customer | 10,000 |
-| 客户 | dim_customer_tag | 30,000 |
-| 产品 | dim_product | 3 |
-| 申请 | dwd_loan_apply | 50,000 |
-| 贷款 | dws_loan_daily_snapshot | ~117,000 |
-| 贷款 | dwd_repayment_record | ~98,000 |
-| 模型 | dwd_model_score | 50,000 |
-| 模型 | dwd_strategy_decision | 50,000 |
-| 模型 | dwd_feature_value | 150,000 |
-| 催收 | dwd_collection_case | ~400 |
-| 催收 | dwd_collection_action | ~1,500 |
-| 监控 | dws_model_monitor_daily | 1,322 |
+Phase 4c 起 12 张表全部进语义层（datasource 注册 + 至少 1 个 metric / dimension 引用）：
+
+| 域 | 表 | 行数 | 语义层 |
+|---|---|---|---|
+| 客户 | dim_customer | 10,000 | ✓ Phase 4c |
+| 客户 | dim_customer_tag | 30,000 | ✓ Phase 4c |
+| 产品 | dim_product | 3 | ✓ Phase 4c |
+| 申请 | dwd_loan_apply | 50,000 | ✓ Phase 1 / 4c |
+| 贷款 | dws_loan_daily_snapshot | ~117,000 | ✓ Phase 1 |
+| 贷款 | dwd_repayment_record | ~98,000 | ✓ Phase 4c |
+| 模型 | dwd_model_score | 50,000 | ✓ Phase 4c |
+| 模型 | dwd_strategy_decision | 50,000 | ✓ Phase 1 / 4c |
+| 模型 | dwd_feature_value | 150,000 | ✓ Phase 4c |
+| 催收 | dwd_collection_case | ~400 | ✓ Phase 4c |
+| 催收 | dwd_collection_action | ~1,500 | ✓ Phase 4c |
+| 监控 | dws_model_monitor_daily | 1,322 | ✓ Phase 1 / 4c |
 
 ## 直接用 SQL 探索数据
 
@@ -325,6 +329,22 @@ A 路径（治理指标）信任 per-metric composer，**不过 Validator**（�
 
 详见 [`docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-26-phase4b-validator-refiner.md)。
 
+## Phase 4c — 语义指标库扩充
+
+把现有 12 张表的能力对齐到语义层，新增 12 个 metric（9 进 A 路径 composer + 3 仅 YAML 走 C 路径），4 个新前端图表（pie / funnel / bar_stacked / bignumber）。
+
+- **5 个 YAML 域文件**：asset_quality（扩）+ customer / product / credit_application / collection（新）
+- **18 个 metric**（原 6 + 新 12）：
+  - 12 个 A 路径 composer：overdue_rate_m3 / overdue_rate_m1 / new_loan_amount / principal_balance / approval_rate / reject_rate / apply_count / customer_count / new_customer_count + collection_case_count + model_ks + model_psi
+  - 3 个仅 YAML（C 路径）：avg_loan_amount / strategy_hit_rate / model_auc
+- **15+ 个新 dimensions**：含 2 个**派生维度**（age_bin / term_bin）—— 通过 YAML `expression` 字段 + `MetricSpec.dim_expressions` 实现 SQL `CASE WHEN` 转换
+- **4 个新前端图表**：pie / funnel / bar_stacked / bignumber + viz_picker 4 条新规则
+- **1 个 breaking change**：`model_v2_ks` → `model_ks`（model_name 解耦为 dim），临时双名兼容
+- **manifest 总条目**：20 → 43 条 entries（含 7 个新 metric ground truth）
+- **48 个测试 PASS**（含 9 套 composer 单测 + 派生 dim + 4 图表 + viz_picker 规则 + manifest verify）
+
+详见 [`docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md`](docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-28-phase4c-semantic-expansion.md) 与 [UAT 验收](docs/superpowers/notes/2026-04-29-phase4c-semantic-expansion-uat.md)。
+
 ## 设计与实施文档
 
 - 设计稿：[`docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md`](docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md) — 完整 12 节系统架构（4 层架构 / 9 Agent + Orchestrator / 语义层 / 准确度工程 / 造数 / 沙箱 / 6 周里程碑 / 风险 / 决策摘要）
@@ -336,3 +356,6 @@ A 路径（治理指标）信任 per-metric composer，**不过 Validator**（�
 - Phase 4a 实施计划：[`docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md`](docs/superpowers/plans/2026-04-26-phase4a-a-path-extension.md)
 - Phase 4b 设计稿：[`docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md`](docs/superpowers/specs/2026-04-26-xs-abi-phase4b-validator-refiner-design.md)
 - Phase 4b 实施计划：[`docs/superpowers/plans/2026-04-26-phase4b-validator-refiner.md`](docs/superpowers/plans/2026-04-26-phase4b-validator-refiner.md)
+- Phase 4c 设计稿：[`docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md`](docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md)
+- Phase 4c 实施计划：[`docs/superpowers/plans/2026-04-28-phase4c-semantic-expansion.md`](docs/superpowers/plans/2026-04-28-phase4c-semantic-expansion.md)
+- Phase 4c UAT 记录：[`docs/superpowers/notes/2026-04-29-phase4c-semantic-expansion-uat.md`](docs/superpowers/notes/2026-04-29-phase4c-semantic-expansion-uat.md)
