@@ -1,0 +1,289 @@
+# semantic/models/credit_application.yml
+domain: credit_application
+owner: risk_modeling@bank.com
+version: "1.0.0"
+description: "审批 + 风控合一域：申请→评分→策略→特征→监控全链路"
+
+entities:
+  - name: apply
+    primary_key: apply_id
+    description: "贷款申请（与 asset_quality 域共享 dwd_loan_apply）"
+    synonyms: [申请域, 进件域]
+
+datasources:
+  - name: dwd_loan_apply
+    type: duckdb
+    entity: apply
+    description: "申请流水（与 asset_quality 域共享）"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: apply_date, type: date }
+      - { name: apply_amount, type: "decimal(18,2)" }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: apply_status, type: string, description: "APPROVED/REJECTED/PENDING" }
+
+  - name: dwd_model_score
+    type: duckdb
+    entity: apply
+    description: "模型评分"
+    grain: apply_per_model
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: model_name, type: string }
+      - { name: model_version, type: string }
+      - { name: score, type: double }
+      - { name: score_bin, type: int }
+      - { name: score_date, type: date }
+
+  - name: dwd_strategy_decision
+    type: duckdb
+    entity: apply
+    description: "策略决策"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: strategy_name, type: string }
+      - { name: strategy_version, type: string }
+      - { name: rule_hit, type: string, description: "命中规则名,NULL=默认决策" }
+      - { name: decision, type: string, description: "APPROVE/REJECT/MANUAL_REVIEW" }
+      - { name: decision_date, type: date }
+
+  - name: dwd_feature_value
+    type: duckdb
+    entity: apply
+    description: "特征值"
+    grain: apply_per_feature
+    fields:
+      - { name: cust_id, type: string }
+      - { name: apply_date, type: date }
+      - { name: feature_name, type: string }
+      - { name: feature_value, type: double }
+      - { name: feature_value_str, type: string }
+      - { name: feature_bin, type: int }
+      - { name: feature_version, type: string }
+
+  - name: dws_model_monitor_daily
+    type: duckdb
+    entity: apply
+    description: "模型监控日报"
+    grain: model_per_day
+    fields:
+      - { name: model_name, type: string }
+      - { name: model_version, type: string }
+      - { name: stat_date, type: date }
+      - { name: psi, type: double }
+      - { name: ks, type: double }
+      - { name: auc, type: double }
+      - { name: sample_cnt, type: int }
+      - { name: reject_rate, type: double }
+
+dimensions:
+  - name: model_name
+    label: "模型名"
+    synonyms: [模型, 模型名称, 评分模型]
+    source: { datasource: dws_model_monitor_daily, field: model_name }
+    type: categorical
+    values:
+      - { value: model_v1, label: 模型 v1 }
+      - { value: model_v2, label: 模型 v2 }
+      - { value: model_v3, label: 模型 v3 }
+
+  - name: score_bin
+    label: "评分段"
+    synonyms: [评分段, 分箱, 风险段]
+    source: { datasource: dwd_model_score, field: score_bin }
+    type: categorical
+    values:
+      - { value: '1', label: 1段 }
+      - { value: '2', label: 2段 }
+      - { value: '3', label: 3段 }
+      - { value: '4', label: 4段 }
+      - { value: '5', label: 5段 }
+
+  - name: strategy_name
+    label: "策略名"
+    synonyms: [策略, 策略名称]
+    source: { datasource: dwd_strategy_decision, field: strategy_name }
+    type: categorical
+    values: []
+
+  - name: decision
+    label: "决策结果"
+    synonyms: [决策, 决策结果]
+    source: { datasource: dwd_strategy_decision, field: decision }
+    type: categorical
+    values:
+      - { value: APPROVE, label: 通过 }
+      - { value: REJECT, label: 拒绝 }
+      - { value: MANUAL_REVIEW, label: 人工复核 }
+
+  - name: feature_name
+    label: "特征名"
+    synonyms: [特征, 特征名称, 变量]
+    source: { datasource: dwd_feature_value, field: feature_name }
+    type: categorical
+    values: []
+
+  - name: apply_status
+    label: "申请状态"
+    synonyms: [申请状态, 进件状态]
+    source: { datasource: dwd_loan_apply, field: apply_status }
+    type: categorical
+    values:
+      - { value: APPROVED, label: 通过 }
+      - { value: REJECTED, label: 拒绝 }
+      - { value: PENDING, label: 在途 }
+
+  - name: decision_date
+    label: "决策日期"
+    synonyms: [决策日期, 决策时间]
+    source: { datasource: dwd_strategy_decision, field: decision_date }
+    type: time
+    grains: [day, week, month, quarter, year]
+    default_grain: month
+
+metrics:
+  - name: reject_rate
+    label: "审批拒绝率"
+    description: "拒绝申请数 / (申请数 - PENDING)"
+    synonyms: [拒绝率, 审批拒绝率, 不通过率, 拒批率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN apply_status='REJECTED' THEN 1 ELSE 0 END)"
+      datasource: dwd_loan_apply
+    denominator:
+      sql: "SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END)"
+      datasource: dwd_loan_apply
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, apply_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "分母排除 PENDING（与 approval_rate 同口径）；reject_rate + approval_rate ≠ 1"
+
+  - name: apply_count
+    label: "申请数"
+    description: "当期贷款申请笔数"
+    synonyms: [申请笔数, 申请量, 进件量, 进件数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_loan_apply
+    format: number
+    precision: 0
+    valid_dimensions: [product_type, channel, apply_status, apply_date]
+    valid_grains: [day, week, month, quarter, year]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "包含 PENDING；如需排除 PENDING 用 dim+filter 主动指定"
+
+  - name: strategy_hit_rate
+    label: "策略命中率"
+    description: "命中具体规则的决策数 / 该策略总决策数"
+    synonyms: [策略命中率, 规则命中率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN rule_hit IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwd_strategy_decision
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwd_strategy_decision
+    format: percent
+    precision: 4
+    valid_dimensions: [strategy_name, decision, decision_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: false
+    version: "1.0"
+    business_rules:
+      - "rule_hit IS NULL 表示走默认决策"
+      - "通常按 strategy_name 拆分单独看；总命中率混合多策略意义不大"
+
+  - name: model_ks
+    label: "模型 KS"
+    description: "模型当日的 KS 统计量"
+    synonyms: [KS, KS值, K-S统计量, 模型KS]
+    type: simple
+    sql: "AVG(ks)"
+    datasource: dws_model_monitor_daily
+    format: number
+    precision: 4
+    valid_dimensions: [model_name, stat_date]
+    valid_grains: [day, week, month]
+    default_grain: day
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "KS <0.2 弱 / 0.2-0.3 中 / >0.3 强（参见 rule_psi_threshold）"
+      - "默认 model_name 不指定时返回所有模型 KS 时序"
+
+  - name: model_psi
+    label: "模型 PSI"
+    description: "模型当日的 PSI 漂移指标"
+    synonyms: [PSI, 模型PSI, 漂移指标, 群体稳定性指标]
+    type: simple
+    sql: "AVG(psi)"
+    datasource: dws_model_monitor_daily
+    format: number
+    precision: 4
+    valid_dimensions: [model_name, stat_date]
+    valid_grains: [day, week, month]
+    default_grain: day
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "PSI <0.1 稳定 / 0.1-0.25 警戒 / >0.25 漂移"
+
+  - name: model_auc
+    label: "模型 AUC"
+    description: "模型当日的 ROC AUC 统计量"
+    synonyms: [AUC, AUC值, ROC AUC, 模型AUC]
+    type: simple
+    sql: "AVG(auc)"
+    datasource: dws_model_monitor_daily
+    format: number
+    precision: 4
+    valid_dimensions: [model_name, stat_date]
+    valid_grains: [day, week, month]
+    default_grain: day
+    owner: risk_modeling@bank.com
+    certified: false
+    version: "1.0"
+    business_rules:
+      - "AUC <0.7 弱 / 0.7-0.85 中 / >0.85 强"
+
+joins:
+  - name: apply_to_score
+    from: { datasource: dwd_loan_apply, field: apply_id }
+    to: { datasource: dwd_model_score, field: apply_id }
+    type: one_to_many
+
+  - name: apply_to_decision
+    from: { datasource: dwd_loan_apply, field: apply_id }
+    to: { datasource: dwd_strategy_decision, field: apply_id }
+    type: one_to_one
+
+business_rules:
+  - id: rule_score_latest
+    text: "一笔申请有多个模型评分时，按 model_name 分别取最新 score_date"
+    applies_to: []
+  - id: rule_decision_final
+    text: "decision 字段是最终结论；rule_hit IS NULL 表示走默认决策"
+    applies_to: [strategy_hit_rate]
+  - id: rule_psi_threshold
+    text: "PSI <0.1 稳定 / 0.1-0.25 警戒 / >0.25 漂移；KS <0.2 弱 / 0.2-0.3 中 / >0.3 强"
+    applies_to: [model_psi, model_ks]

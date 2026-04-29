@@ -100,8 +100,10 @@ def _check_metric_datasource_refs(layer: SemanticLayer) -> list[LintError]:
 
 def _check_valid_dimensions_refs(layer: SemanticLayer) -> list[LintError]:
     out: list[LintError] = []
+    # 全局 dim 池（NAME001 已保证每个 dim 名全局唯一）：metric 可跨域引用 dim
+    # 例：credit_application.reject_rate 用 asset_quality 域里声明的 product_type
+    known = {dim.name for d in layer.domains for dim in d.dimensions}
     for d in layer.domains:
-        known = {dim.name for dim in d.dimensions}
         for m in d.metrics:
             for vd in m.valid_dimensions:
                 if vd not in known:
