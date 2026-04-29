@@ -8,6 +8,7 @@ from xs_abi.data.metrics.approval_rate import compose as _approval_rate
 from xs_abi.data.metrics.collection_recovery_rate import compose as _collection_recovery_rate
 from xs_abi.data.metrics.customer_count import compose as _customer_count
 from xs_abi.data.metrics.model_ks import compose as _model_ks
+from xs_abi.data.metrics.new_customer_count import compose as _new_customer_count
 from xs_abi.data.metrics.new_loan_amount import compose as _new_loan_amount
 from xs_abi.data.metrics.overdue_rate_m1 import compose as _overdue_rate_m1
 from xs_abi.data.metrics.overdue_rate_m3 import compose as _overdue_rate_m3
@@ -26,6 +27,7 @@ COMPOSERS = {
     "collection_recovery_rate": _collection_recovery_rate,
     "apply_count": _apply_count,
     "customer_count": _customer_count,
+    "new_customer_count": _new_customer_count,
 }
 
 __all__ = ["COMPOSERS"]
