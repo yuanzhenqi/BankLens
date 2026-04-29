@@ -14,6 +14,7 @@ LOAN_FILTER_VALUES = MappingProxyType({
 APPLY_FILTER_VALUES = MappingProxyType({
     "product_type": frozenset({"CC", "CL", "AUTO"}),
     "channel": frozenset({"app", "branch", "third_party"}),
+    "apply_status": frozenset({"APPROVED", "REJECTED", "PENDING"}),
 })
 
 # 催收表（dwd_collection_case）

@@ -3,6 +3,7 @@
 每个 metric 一个模块，导出 compose(intent: ParsedIntent) -> str.
 COMPOSERS dict 是 sql_composer.compose_a 的 dispatch 表.
 """
+from xs_abi.data.metrics.apply_count import compose as _apply_count
 from xs_abi.data.metrics.approval_rate import compose as _approval_rate
 from xs_abi.data.metrics.collection_recovery_rate import compose as _collection_recovery_rate
 from xs_abi.data.metrics.model_v2_ks import compose as _model_v2_ks
@@ -21,6 +22,7 @@ COMPOSERS = {
     "reject_rate": _reject_rate,
     "model_v2_ks": _model_v2_ks,
     "collection_recovery_rate": _collection_recovery_rate,
+    "apply_count": _apply_count,
 }
 
 __all__ = ["COMPOSERS"]
