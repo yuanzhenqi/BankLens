@@ -66,11 +66,22 @@ def _rule_pie(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
     return None
 
 
+def _rule_multi_line(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
+    """3 列时间首列 → multi-line（按 cat2 分 series）."""
+    if len(columns) == 3 and rows and len(rows) <= 50:
+        c0_lower = columns[0].lower()
+        if any(h in c0_lower for h in _TIME_HINTS):
+            return "line", _multi_line_option(columns, rows)
+    return None
+
+
 def _rule_bar_stacked(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
-    """二维拆分（dim × dim × value，三列）→ bar_stacked."""
-    if len(columns) == 3 and rows:
-        from xs_abi.app.components.result_chart import build_echart_option
-        return "bar_stacked", build_echart_option(columns, rows, "bar_stacked")
+    """二维拆分（dim × dim × value，三列，非时间首列，≤30 行）→ bar_stacked."""
+    if len(columns) == 3 and 1 <= len(rows) <= 30:
+        c0_lower = columns[0].lower()
+        if not any(h in c0_lower for h in _TIME_HINTS):
+            from xs_abi.app.components.result_chart import build_echart_option
+            return "bar_stacked", build_echart_option(columns, rows, "bar_stacked")
     return None
 
 
@@ -79,8 +90,8 @@ def _try_rules(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
     n_cols = len(columns)
     if n_rows == 0 or n_cols == 0:
         return None
-    # Phase 4c 新规则（优先级更精确：funnel > pie > bar_stacked > 现有）
-    for rule in (_rule_funnel, _rule_pie, _rule_bar_stacked):
+    # Phase 4c 新规则（funnel > pie > multi-line(时间×维) > bar_stacked(维×维)，时间维度让位 multi-line）
+    for rule in (_rule_funnel, _rule_pie, _rule_multi_line, _rule_bar_stacked):
         result = rule(columns, rows)
         if result is not None:
             return result
@@ -100,13 +111,6 @@ def _try_rules(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
                 "yAxis": {"type": "value"},
                 "series": [{"data": [r[1] for r in rows], "type": "bar"}],
             }
-    # NEW: 二维交叉 (3 列)
-    if n_cols == 3:
-        c0_lower = columns[0].lower()
-        if any(h in c0_lower for h in _TIME_HINTS) and n_rows <= 50:
-            return "line", _multi_line_option(columns, rows)
-        if 2 <= n_rows <= 30 and not any(h in c0_lower for h in _TIME_HINTS):
-            return "bar", _stacked_bar_option(columns, rows)
     return "table", _table_option(columns, rows)
 
 
