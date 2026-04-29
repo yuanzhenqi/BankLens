@@ -21,3 +21,10 @@ APPLY_FILTER_VALUES = MappingProxyType({
 COLLECTION_FILTER_VALUES = MappingProxyType({
     "enter_stage": frozenset({"M1", "M2", "M3"}),
 })
+
+# 客户表合法过滤值
+CUSTOMER_FILTER_VALUES = MappingProxyType({
+    "gender": frozenset({"M", "F", "OTHER"}),
+    "income_level": frozenset({"low", "mid", "high"}),
+    "credit_score_bin": frozenset({"1", "2", "3", "4", "5"}),
+})
