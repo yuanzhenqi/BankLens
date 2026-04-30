@@ -17,6 +17,7 @@ from xs_abi.data.metrics.overdue_rate_m3 import compose as _overdue_rate_m3
 from xs_abi.data.metrics.principal_balance import compose as _principal_balance
 from xs_abi.data.metrics.reject_rate import compose as _reject_rate
 from xs_abi.data.metrics.vintage_d30plus_rate import compose as _vintage_d30plus_rate
+from xs_abi.data.metrics.vintage_d7plus_rate import compose as _vintage_d7plus_rate
 
 COMPOSERS = {
     "overdue_rate_m1": _overdue_rate_m1,
@@ -34,6 +35,7 @@ COMPOSERS = {
     "customer_count": _customer_count,
     "new_customer_count": _new_customer_count,
     "vintage_d30plus_rate": _vintage_d30plus_rate,
+    "vintage_d7plus_rate": _vintage_d7plus_rate,
 }
 
 __all__ = ["COMPOSERS"]
