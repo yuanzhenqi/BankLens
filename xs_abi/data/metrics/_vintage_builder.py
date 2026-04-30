@@ -29,14 +29,14 @@ def build_vintage_sql(spec: VintageSpec, intent: ParsedIntent) -> str:
     """
     segment_dim: str | None = None
     if intent.dimensions:
+        # 1. 先校验所有 dim 都在白名单（任何非法立即报错）
         for d in intent.dimensions:
-            if d in _VALID_SEGMENT_DIMS:
-                segment_dim = d
-                break
-            else:
+            if d not in _VALID_SEGMENT_DIMS:
                 raise UnsupportedDimensions(
                     f"{spec.name} 不支持按 {d} 拆分（valid_segment_dims={_VALID_SEGMENT_DIMS}）"
                 )
+        # 2. 取第一个作为 segment（PoC 阶段不做多 dim 拆）
+        segment_dim = intent.dimensions[0]
 
     K = spec.dpd_threshold
 
@@ -82,12 +82,12 @@ loan_ever_delinquent AS (
 cohort_loans AS (
     SELECT
         DATE_TRUNC('month', dws_loan_daily_snapshot.disbursement_date) AS cohort,
-        ANY_VALUE({customer_seg_ref}) AS segment,
+        {customer_seg_ref} AS segment,
         COUNT(DISTINCT dws_loan_daily_snapshot.loan_id) AS cohort_loan_count,
         SUM(dws_loan_daily_snapshot.loan_amount) AS cohort_loan_amount
     FROM dws_loan_daily_snapshot{customer_join_clause}
     WHERE dws_loan_daily_snapshot.stat_date = dws_loan_daily_snapshot.disbursement_date
-    GROUP BY DATE_TRUNC('month', dws_loan_daily_snapshot.disbursement_date)
+    GROUP BY DATE_TRUNC('month', dws_loan_daily_snapshot.disbursement_date), {customer_seg_ref}
 )
 SELECT
     led.cohort,
@@ -97,7 +97,7 @@ SELECT
     MAX(cl.cohort_loan_amount) AS cohort_amount,
     MAX(cl.cohort_loan_count) AS cohort_count
 FROM loan_ever_delinquent led
-LEFT JOIN cohort_loans cl ON cl.cohort = led.cohort
+LEFT JOIN cohort_loans cl ON cl.cohort = led.cohort AND cl.segment = led.segment
 GROUP BY led.cohort, led.mob, led.segment
 ORDER BY led.cohort, led.mob, led.segment
 """.strip()

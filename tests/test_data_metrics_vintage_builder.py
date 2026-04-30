@@ -75,3 +75,33 @@ def test_mob_range_clause_present():
     intent = ParsedIntent(metrics=["vintage_d30plus_rate"])
     sql = build_vintage_sql(spec, intent)
     assert "BETWEEN 0 AND 24" in sql
+
+
+def test_cohort_loans_groups_by_segment_when_dim_set():
+    """Bug 1 regression: cohort_loans CTE 必须 GROUP BY segment 当 segment_dim 设置."""
+    spec = VintageSpec(name="vintage_d30plus_rate", dpd_threshold=30)
+    intent = ParsedIntent(
+        metrics=["vintage_d30plus_rate"],
+        dimensions=["channel"],
+    )
+    sql = build_vintage_sql(spec, intent)
+    # 找到 cohort_loans CTE 段（CTE 结束前的内容；最后一个 CTE 后接 \nSELECT）
+    cl_section = sql.split("cohort_loans AS (")[1].split("\nSELECT")[0]
+    # GROUP BY 必须含 segment 引用（channel 列名）
+    assert "GROUP BY" in cl_section
+    assert "channel" in cl_section.split("GROUP BY")[1]
+    # JOIN 段必须按 cohort + segment 双键
+    join_clause = sql.split("LEFT JOIN cohort_loans")[1].split("\n")[0]
+    assert "cl.segment" in join_clause and "led.segment" in join_clause
+
+
+def test_mixed_invalid_dim_raises():
+    """Bug 2 regression: 混合 valid + invalid dim list 必须报错（不能只看第一个）."""
+    from xs_abi.data.metrics._builder import UnsupportedDimensions
+    spec = VintageSpec(name="vintage_d30plus_rate", dpd_threshold=30)
+    intent = ParsedIntent(
+        metrics=["vintage_d30plus_rate"],
+        dimensions=["channel", "age_bin"],  # channel valid, age_bin invalid
+    )
+    with pytest.raises(UnsupportedDimensions, match="age_bin"):
+        build_vintage_sql(spec, intent)
