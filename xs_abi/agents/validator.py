@@ -19,10 +19,20 @@ import sqlglot
 from sqlglot import expressions as exp
 
 _TABLE_WHITELIST = frozenset({
+    # Phase 1-4b 既有
     "dws_loan_daily_snapshot",
     "dwd_loan_apply",
     "dws_model_monitor_daily",
     "dwd_collection_case",
+    # Phase 4c 扩入语义层
+    "dim_customer",
+    "dim_customer_tag",
+    "dim_product",
+    "dwd_repayment_record",
+    "dwd_model_score",
+    "dwd_strategy_decision",
+    "dwd_feature_value",
+    "dwd_collection_action",
 })
 
 _EXTERNAL_FN_RE = re.compile(
@@ -61,8 +71,14 @@ def validate(sql: str, db_path: Path) -> ValidationResult:
             "non_select",
         )
 
-    # 2. 表白名单
+    # 2. 表白名单（CTE 定义的别名不算"表"，从 used_tables 中排除）
+    cte_names = {
+        cte.alias_or_name
+        for cte in stmt.find_all(exp.CTE)
+        if cte.alias_or_name
+    }
     used_tables = {t.name for t in stmt.find_all(exp.Table) if t.name}
+    used_tables -= cte_names
     forbidden = used_tables - _TABLE_WHITELIST
     if forbidden:
         return ValidationResult(
