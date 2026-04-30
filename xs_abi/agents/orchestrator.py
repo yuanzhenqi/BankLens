@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import AsyncIterator, Literal
 
 import duckdb
+import pandas as pd
 from langgraph.graph import END, START, StateGraph
 
 from xs_abi.agents.entity_linker import link_entities
@@ -190,6 +191,10 @@ def _make_executor_node(db_path: Path):
         try:
             with duckdb.connect(str(db_path), read_only=True) as con:
                 df = con.execute(state.generated_sql).fetchdf()
+            # Phase 4c: 日期/时间列转 ISO 字符串（避免 NiceGUI websocket JSON 序列化 Timestamp 失败）
+            for col in df.columns:
+                if pd.api.types.is_datetime64_any_dtype(df[col]):
+                    df[col] = df[col].dt.strftime("%Y-%m-%d")
             state.columns = list(df.columns)
             state.rows = df.values.tolist()
             duration = int((time.time() - t0) * 1000)
