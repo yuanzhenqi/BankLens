@@ -35,7 +35,11 @@ def build_vintage_sql(spec: VintageSpec, intent: ParsedIntent) -> str:
                 raise UnsupportedDimensions(
                     f"{spec.name} 不支持按 {d} 拆分（valid_segment_dims={_VALID_SEGMENT_DIMS}）"
                 )
-        # 2. 取第一个作为 segment（PoC 阶段不做多 dim 拆）
+        # 2. PoC 阶段只支持单 segment dim — 多 dim 显式报错（不静默丢弃）
+        if len(intent.dimensions) > 1:
+            raise UnsupportedDimensions(
+                f"{spec.name} 暂不支持多 segment 维度，收到 {len(intent.dimensions)} 个: {intent.dimensions}"
+            )
         segment_dim = intent.dimensions[0]
 
     K = spec.dpd_threshold
@@ -59,7 +63,7 @@ WITH loan_mob_max_dpd AS (
         EXTRACT(YEAR FROM AGE(dws_loan_daily_snapshot.stat_date, dws_loan_daily_snapshot.disbursement_date)) * 12 +
             EXTRACT(MONTH FROM AGE(dws_loan_daily_snapshot.stat_date, dws_loan_daily_snapshot.disbursement_date)) AS mob,
         MAX(dws_loan_daily_snapshot.overdue_days) AS max_dpd_in_mob,
-        ANY_VALUE({customer_seg_ref}) AS segment
+        MAX({customer_seg_ref}) AS segment
     FROM dws_loan_daily_snapshot{customer_join_clause}
     WHERE dws_loan_daily_snapshot.loan_status IN ('NORMAL', 'OVERDUE')
         AND EXTRACT(YEAR FROM AGE(dws_loan_daily_snapshot.stat_date, dws_loan_daily_snapshot.disbursement_date)) * 12 +
@@ -80,14 +84,24 @@ loan_ever_delinquent AS (
     FROM loan_mob_max_dpd
 ),
 cohort_loans AS (
+    -- 用 DISTINCT loan_id pattern 确保 cohort universe 与 numerator 同 loan 群
+    -- （若用 WHERE stat_date = disbursement_date 过滤，造数侧只 ~3.5% 贷款有 disbursement-date 快照
+    --  → 分母低估 ~30 倍，dpd_rate > 1）
     SELECT
-        DATE_TRUNC('month', dws_loan_daily_snapshot.disbursement_date) AS cohort,
-        {customer_seg_ref} AS segment,
-        COUNT(DISTINCT dws_loan_daily_snapshot.loan_id) AS cohort_loan_count,
-        SUM(dws_loan_daily_snapshot.loan_amount) AS cohort_loan_amount
-    FROM dws_loan_daily_snapshot{customer_join_clause}
-    WHERE dws_loan_daily_snapshot.stat_date = dws_loan_daily_snapshot.disbursement_date
-    GROUP BY DATE_TRUNC('month', dws_loan_daily_snapshot.disbursement_date), {customer_seg_ref}
+        cohort,
+        segment,
+        COUNT(*) AS cohort_loan_count,
+        SUM(loan_amount) AS cohort_loan_amount
+    FROM (
+        SELECT DISTINCT
+            dws_loan_daily_snapshot.loan_id,
+            DATE_TRUNC('month', dws_loan_daily_snapshot.disbursement_date) AS cohort,
+            {customer_seg_ref} AS segment,
+            dws_loan_daily_snapshot.loan_amount
+        FROM dws_loan_daily_snapshot{customer_join_clause}
+        WHERE dws_loan_daily_snapshot.loan_status IN ('NORMAL', 'OVERDUE')
+    ) AS distinct_loans
+    GROUP BY cohort, segment
 )
 SELECT
     led.cohort,
