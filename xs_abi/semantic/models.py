@@ -169,3 +169,4 @@ class Domain(_Base):
     metrics: list[Metric]
     joins: list[Join] = PydField(default_factory=list)
     business_rules: list[BusinessRule] = PydField(default_factory=list)
+    metric_groups: dict[str, list[str]] = PydField(default_factory=dict)
