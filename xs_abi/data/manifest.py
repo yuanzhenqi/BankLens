@@ -239,6 +239,36 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "tolerance": 0.05,
         })
 
+    # === vintage_* (3 metric × 2 cell)：vintage SQL 输出多行，
+    #     这里跑全表后筛 cohort × mob × segment='all' 单 cell 入 manifest.
+    #     verify.py 用同样筛法比对（filters 含 cohort/mob 字符串）. ===
+    target_pairs = [
+        {"cohort": "2025-01-01", "mob": 12},
+        {"cohort": "2025-04-01", "mob": 6},
+    ]
+    for vmetric in ["vintage_d30plus_rate", "vintage_d7plus_rate", "vintage_d1plus_rate"]:
+        try:
+            sql = METRIC_SQL[vmetric]({})
+            all_rows = con.execute(sql).fetchall()
+        except Exception:
+            continue
+        for tp in target_pairs:
+            val = next(
+                (r[3] for r in all_rows
+                 if r[0].strftime("%Y-%m-%d") == tp["cohort"]
+                 and int(r[1]) == tp["mob"]
+                 and r[2] == "all"),
+                None,
+            )
+            if val is None:
+                continue
+            known_values.append({
+                "metric": vmetric,
+                "filters": {"cohort": tp["cohort"], "mob": str(tp["mob"])},
+                "expected_value": round(float(val), 4),
+                "tolerance": 0.05,
+            })
+
     con.close()
 
     manifest = {

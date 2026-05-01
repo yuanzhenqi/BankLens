@@ -33,6 +33,49 @@ def run_verification(db_path: Path, manifest_path: Path) -> VerifyResult:
                 result.failed += 1
                 result.failures.append(f"未知 metric: {metric} (filters={filters})")
                 continue
+            # vintage_* metric 输出全表多行 [cohort, mob, segment, dpd_rate, ...]，
+            # 需从 manifest filters 取 cohort/mob 单 cell 比对.
+            if metric.startswith("vintage_"):
+                cohort_target = filters.get("cohort")
+                mob_target = filters.get("mob")
+                if cohort_target is None or mob_target is None:
+                    result.failed += 1
+                    result.failures.append(
+                        f"{metric}: vintage entry 必须含 cohort + mob filters，实际 {filters}"
+                    )
+                    continue
+                try:
+                    # vintage builder 不接受 cohort/mob 作 filter — 跑全表后筛 cell
+                    sql = METRIC_SQL[metric]({})
+                    all_rows = con.execute(sql).fetchall()
+                except (duckdb.Error, KeyError) as e:
+                    result.failed += 1
+                    result.failures.append(f"{metric} {filters}: SQL error {e}")
+                    continue
+                actual_cell = next(
+                    (r[3] for r in all_rows
+                     if r[0].strftime("%Y-%m-%d") == cohort_target
+                     and int(r[1]) == int(mob_target)
+                     and r[2] == "all"),
+                    None,
+                )
+                if actual_cell is None:
+                    result.failed += 1
+                    result.failures.append(
+                        f"{metric}: cell not found cohort={cohort_target} mob={mob_target} segment=all"
+                    )
+                    continue
+                actual = float(actual_cell)
+                expected = float(kv.expected_value)
+                tol = float(kv.tolerance)
+                if abs(actual - expected) <= tol:
+                    result.passed += 1
+                else:
+                    result.failed += 1
+                    result.failures.append(
+                        f"{metric} {filters}: expected {expected}±{tol}, actual {actual}"
+                    )
+                continue
             try:
                 sql = METRIC_SQL[metric](filters)
                 row = con.execute(sql).fetchone()
