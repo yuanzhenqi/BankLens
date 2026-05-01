@@ -1,0 +1,116 @@
+domain: vintage
+owner: risk_modeling@bank.com
+version: "1.0.0"
+description: "Vintage 矩阵分析专题 — cumulative ever delinquent (cohort × MOB × segment)"
+
+entities:
+  - name: vintage_loan
+    primary_key: loan_id
+    description: "Vintage 分析视角的贷款（与 asset_quality 共享 dws_loan_daily_snapshot）"
+    synonyms: [vintage 贷款, cohort 贷款]
+
+datasources:
+  - name: dws_loan_daily_snapshot
+    type: duckdb
+    entity: vintage_loan
+    description: "贷款日快照（与 asset_quality 共享）"
+    grain: loan_per_day
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: disbursement_date, type: date }
+      - { name: stat_date, type: date }
+      - { name: overdue_days, type: int }
+      - { name: loan_amount, type: "decimal(18,2)" }
+      - { name: loan_status, type: string }
+
+dimensions:
+  - name: cohort
+    label: "放款 cohort（月份）"
+    synonyms: [cohort, 放款月份, vintage cohort]
+    source:
+      datasource: dws_loan_daily_snapshot
+      expression: "DATE_TRUNC('month', disbursement_date)"
+    type: time
+    grains: [month]
+    default_grain: month
+
+  - name: mob
+    label: "MOB 月份距"
+    synonyms: [MOB, months on book, 放款后月数]
+    source:
+      datasource: dws_loan_daily_snapshot
+      expression: |
+        EXTRACT(YEAR FROM AGE(stat_date, disbursement_date)) * 12 +
+            EXTRACT(MONTH FROM AGE(stat_date, disbursement_date))
+    type: numerical
+
+metrics:
+  - name: vintage_d1plus_rate
+    label: "Vintage D1+ 率"
+    description: "Vintage 视角累计有过 ≥1 天逾期的贷款占比（按 cohort × MOB）"
+    synonyms: [D1+ vintage, vintage 1+ 逾期, vintage 早期表现]
+    type: cohort
+    sql_template: vintage_template
+    requires_params: [dpd_threshold]
+    format: percent
+    precision: 4
+    default_filters:
+      - "loan_status IN ('NORMAL', 'OVERDUE')"
+    valid_dimensions: [channel, product_type, income_level, credit_score_bin]
+    valid_grains: [month]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "cumulative ever delinquent: MOB N 时累计有过 ≥1 dpd 的占比，不是当期 snapshot"
+      - "MOB 范围 0-24（PoC 限制；MOB=0 即放款当月通常都是 0%）"
+
+  - name: vintage_d7plus_rate
+    label: "Vintage D7+ 率"
+    description: "Vintage 视角累计有过 ≥7 天逾期的贷款占比"
+    synonyms: [D7+ vintage, vintage 7+ 逾期]
+    type: cohort
+    sql_template: vintage_template
+    requires_params: [dpd_threshold]
+    format: percent
+    precision: 4
+    default_filters:
+      - "loan_status IN ('NORMAL', 'OVERDUE')"
+    valid_dimensions: [channel, product_type, income_level, credit_score_bin]
+    valid_grains: [month]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "cumulative ever delinquent: K=7 阈值"
+
+  - name: vintage_d30plus_rate
+    label: "Vintage D30+ 率"
+    description: "Vintage 视角累计有过 ≥30 天逾期的贷款占比"
+    synonyms: [D30+ vintage, vintage 30+ 逾期, M1+ vintage]
+    type: cohort
+    sql_template: vintage_template
+    requires_params: [dpd_threshold]
+    format: percent
+    precision: 4
+    default_filters:
+      - "loan_status IN ('NORMAL', 'OVERDUE')"
+    valid_dimensions: [channel, product_type, income_level, credit_score_bin]
+    valid_grains: [month]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+    business_rules:
+      - "cumulative ever delinquent: K=30 阈值（业内 M1 vintage 标杆）"
+
+business_rules:
+  - id: rule_vintage_mob_definition
+    text: "MOB N = 从 disbursement_date 到 stat_date 的整月数；MOB=0 即放款当月"
+    applies_to: [vintage_d1plus_rate, vintage_d7plus_rate, vintage_d30plus_rate]
+  - id: rule_vintage_cumulative_semantic
+    text: "Cumulative ever delinquent: vintage cell (cohort, MOB) 表示该 cohort 累计有过逾期的占比，window function 累计 max"
+    applies_to: [vintage_d1plus_rate, vintage_d7plus_rate, vintage_d30plus_rate]
