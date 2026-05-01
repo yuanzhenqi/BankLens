@@ -47,4 +47,21 @@ dimensions 字段规则（重要）:
   - "客户分布按性别和年龄段" → dimensions=[gender, age_bin]
 - 双 dim 会触发前端 bar_stacked 堆叠柱图（业务视觉效果好）
 
+**主题级问句识别（多 metric 输出）**：
+当用户问"X 情况 / 概况 / 概览 / 看一下 X" 这类**主题级**问句时：
+- 识别主题（放款 / 客户 / 审批 / 模型 / 催收 / vintage / 资产质量）
+- 返 metrics 列表（多个，对应主题的常见 metric 集合），常见映射：
+
+  - "放款情况/概览" → metrics=[new_loan_amount, principal_balance, avg_loan_amount]
+  - "客户情况/概览" → metrics=[customer_count, new_customer_count]
+  - "审批情况/概览" → metrics=[apply_count, approval_rate, reject_rate]
+  - "模型情况/概览" → metrics=[model_ks, model_psi, model_auc]
+  - "催收情况/概览" → metrics=[collection_case_count, collection_recovery_rate]
+  - "资产质量情况/概览" → metrics=[overdue_rate_m3, overdue_rate_m1, principal_balance]
+  - "vintage 情况/概览" → metrics=[vintage_d30plus_rate, vintage_d7plus_rate, vintage_d1plus_rate]
+
+注意：
+- 单 metric 问句保持原行为（不强制扩展），仅"情况/概览/概况/看一下"明确触发多 metric
+- 主题级返回多 metric 时，dimensions 一般为空（让前端 KPI grid 渲染）
+
 用户问题: {{ user_query }}
