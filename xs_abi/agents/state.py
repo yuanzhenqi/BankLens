@@ -56,3 +56,4 @@ class QueryState(_Base):
     refine_count: int = 0
     validator_passed: bool | None = None         # NEW
     validation_error: str | None = None          # NEW
+    kpi_bundle: list[dict] | None = None  # Phase 4e: 多 metric 并行执行结果

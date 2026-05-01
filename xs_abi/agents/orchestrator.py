@@ -185,7 +185,53 @@ def _make_refiner_node(llm: LLMClient):
 
 def _make_executor_node(db_path: Path):
     async def node(state: QueryState) -> QueryState:
-        if state.execution_error or not state.generated_sql:
+        if state.execution_error:
+            return state
+        intent = state.parsed_intent
+        metrics = (intent.metrics if intent else []) or []
+
+        # Phase 4e: 多 metric → 并行执行 + bundle 输出
+        if len(metrics) > 1:
+            from xs_abi.data.metrics import COMPOSERS
+            t0 = time.time()
+            bundle: list[dict] = []
+            for metric_name in metrics:
+                if metric_name not in COMPOSERS:
+                    bundle.append({"metric": metric_name, "error": f"未知 metric: {metric_name}"})
+                    continue
+                try:
+                    sub_intent = intent.model_copy(update={"metrics": [metric_name]})
+                    sub_sql = COMPOSERS[metric_name](sub_intent)
+                    with duckdb.connect(str(db_path), read_only=True) as con:
+                        df = con.execute(sub_sql).fetchdf()
+                    for col in df.columns:
+                        if pd.api.types.is_datetime64_any_dtype(df[col]):
+                            df[col] = df[col].dt.strftime("%Y-%m-%d")
+                    bundle.append({
+                        "metric": metric_name,
+                        "columns": list(df.columns),
+                        "rows": df.values.tolist(),
+                        "sql": sub_sql,
+                    })
+                except Exception as e:  # noqa: BLE001
+                    bundle.append({"metric": metric_name, "error": str(e)})
+            duration = int((time.time() - t0) * 1000)
+            state.kpi_bundle = bundle
+            # 兼容现有 state：第一个成功 metric 当主结果（下游 result_view / final_result）
+            primary = next((b for b in bundle if "error" not in b), None)
+            if primary:
+                state.columns = primary["columns"]
+                state.rows = primary["rows"]
+                state.generated_sql = primary["sql"]
+            n_ok = sum(1 for b in bundle if "error" not in b)
+            state.agent_trace.append(AgentStep(
+                name="Executor", duration_ms=duration, status="success",
+                summary=f"bundle {n_ok}/{len(bundle)} metric 成功",
+            ))
+            return state
+
+        # 单 metric：原有路径不变
+        if not state.generated_sql:
             return state
         t0 = time.time()
         try:
