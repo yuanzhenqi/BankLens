@@ -55,6 +55,16 @@ def result_view(state: AppState) -> None:
             result_sql(result)
         return
 
+    # Phase 4e: KPI bundle (多 metric) 走专用 grid 视图
+    if getattr(result, "kpi_bundle", None) and len(result.kpi_bundle) > 1:
+        from xs_abi.app.components.kpi_bundle_view import kpi_bundle_view
+        kpi_bundle_view(result)
+        # 仍提供 SQL 折叠面板（显示主结果 SQL）
+        with ui.expansion("查看 SQL", icon="code").classes("w-full"):
+            from xs_abi.app.components.result_sql import result_sql
+            result_sql(result)
+        return
+
     # Tab 切换
     with ui.tabs().classes("w-full") as tabs:
         tab_table = ui.tab("📊 数据表格")

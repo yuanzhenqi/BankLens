@@ -33,6 +33,8 @@ class QueryResult:
     sql: str
     chart_type: str
     duration_ms: int
+    # Phase 4e: 多 metric 并行结果（None 或 单 metric 不走 bundle 视图）
+    kpi_bundle: Optional[list[dict]] = None
 
 
 @dataclass

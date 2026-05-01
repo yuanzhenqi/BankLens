@@ -434,5 +434,6 @@ async def run_graph(
             sql=last_state.generated_sql or "",
             chart_type=last_state.chart_type or "table",
             duration_ms=sum(s.duration_ms for s in last_state.agent_trace),
+            kpi_bundle=last_state.kpi_bundle,
         ),
     )
