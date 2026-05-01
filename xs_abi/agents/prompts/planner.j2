@@ -40,4 +40,11 @@ dimensions 字段规则（重要）:
 - 不要静默丢弃用户问的拆分维度——让下游 Composer 决定能否处理
 - 如 "按年龄段拆" → dimensions=["age_group"]，"按城市分组" → dimensions=["city"]
 
+**dimensions 多维拆分提示**:
+- 用户问"按 X 和 Y 拆分" / "X × Y 矩阵" / "X × Y 交叉" → 返 dimensions=[X, Y]（双 dim）
+  示例:
+  - "近 6 月放款按渠道和产品类型拆" → dimensions=[channel, product_type], granularity=month
+  - "客户分布按性别和年龄段" → dimensions=[gender, age_bin]
+- 双 dim 会触发前端 bar_stacked 堆叠柱图（业务视觉效果好）
+
 用户问题: {{ user_query }}
