@@ -1,10 +1,10 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-05-01）：** Phase 4d 完成（Vintage 矩阵分析：3 metric D1+/D7+/D30+ + heatmap + 客群拆 + 切片器 UI）。
+> **当前进度（2026-05-01）：** Phase 4e 完成（演示打磨：bignumber 规则 + 数据字典页 + KPI bundle 多 metric 概览）。
 >
-> Phase 1-4c ✓（语义层 / 前端 / LLM / Validator / 语义库扩充 — 18 metric / 4 chart）
-> **Phase 4d ✓ Vintage 矩阵（3 metric / heatmap / 切片器 / small multiples / 放款金额参考列 / cumulative ever delinquent SQL）**
-> Phase 4e ⏳ 演示打磨（图表触发完善 / 数据字典页 / KPI bundle）
+> Phase 1-4c ✓（语义层 / 前端 / LLM / Validator / 语义库扩充）
+> Phase 4d ✓ Vintage 矩阵
+> **Phase 4e ✓ 演示打磨（图表触发完善 + /dictionary 数据字典 + KPI bundle 多 metric 概览）**
 > Phase 4f ⏳ vintage 扩展（charged_off / region / age_bin 客群）+ Critic agent
 > Phase 4g ⏳ Benchmark 30 题 + Golden SQL 库
 
@@ -366,6 +366,35 @@ A 路径（治理指标）信任 per-metric composer，**不过 Validator**（�
 
 详见 [`docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md`](docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-30-phase4d-vintage.md) 与 [UAT](docs/superpowers/notes/2026-05-01-phase4d-vintage-uat.md)。
 
+## Phase 4e — 演示打磨
+
+3 个并行 sub-project 优化 demo 体验：
+
+### Sub-project 1: 图表触发完善
+- **bignumber 默认规则**：单值 metric (1 row × 1 数值列) 默认走 bignumber 替代 kpi（视觉更冲击）
+- **bar_stacked 引导**：planner.j2 加 dim×dim 拆分提示（"按 X 和 Y 拆"），提升二维堆叠图触发率
+- **空态示例 chip**：主页加 6 个一键查询示例（覆盖 Phase 4c/4d/4e 新能力）
+
+### Sub-project 2: 数据字典页
+- **`/dictionary` 独立路由**：树状展示 6 域 19 metric / 30+ dim
+- **详情面板**：label / 同义词 / SQL（ratio 分子分母 / cohort sql_template）/ valid_dimensions / business_rules / owner / certified
+- **搜索**：按 metric 名/label/同义词任一匹配
+- **主页 link 入口**：sidebar_left 顶部"📚 数据字典"
+
+### Sub-project 3: KPI bundle 多 metric 概览
+- **Domain.metric_groups schema**：YAML 声明主题分组（如 `lending_overview: [new_loan_amount, principal_balance, avg_loan_amount]`）
+- **5 域 7 个 group**：lending_overview / asset_quality_overview / customer_overview / approval_overview / model_overview / collection_overview / vintage_overview
+- **Planner 概览识别**：用户问"放款情况 / 客户概览 / 模型情况" 等主题级问句 → LLM 自动展开为多 metric
+- **Orchestrator 并行执行**：循环调多 metric composer，bundle list 输出（QueryState.kpi_bundle）
+- **前端 KPI grid**：2x2 / 3xN 自适应网格，每 metric 一张 KPI 卡（result_view 检测 kpi_bundle 自动路由，优先级低于 heatmap）
+
+业务价值：
+- demo 现场用户问"放款情况" → 同时看到金额、在贷余额、户均，无需追问
+- 字典页让客户/投资方一眼看到系统覆盖能力
+- bignumber 让单值 KPI 演示视觉冲击更大
+
+详见 [`docs/superpowers/specs/2026-05-01-xs-abi-phase4e-demo-polish-design.md`](docs/superpowers/specs/2026-05-01-xs-abi-phase4e-demo-polish-design.md) 与 [实施计划](docs/superpowers/plans/2026-05-01-phase4e-demo-polish.md) 与 [UAT](docs/superpowers/notes/2026-05-01-phase4e-demo-polish-uat.md)。
+
 ## 设计与实施文档
 
 - 设计稿：[`docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md`](docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md) — 完整 12 节系统架构（4 层架构 / 9 Agent + Orchestrator / 语义层 / 准确度工程 / 造数 / 沙箱 / 6 周里程碑 / 风险 / 决策摘要）
@@ -383,3 +412,6 @@ A 路径（治理指标）信任 per-metric composer，**不过 Validator**（�
 - Phase 4d 设计稿：[`docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md`](docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md)
 - Phase 4d 实施计划：[`docs/superpowers/plans/2026-04-30-phase4d-vintage.md`](docs/superpowers/plans/2026-04-30-phase4d-vintage.md)
 - Phase 4d UAT 记录：[`docs/superpowers/notes/2026-05-01-phase4d-vintage-uat.md`](docs/superpowers/notes/2026-05-01-phase4d-vintage-uat.md)
+- Phase 4e 设计稿：[`docs/superpowers/specs/2026-05-01-xs-abi-phase4e-demo-polish-design.md`](docs/superpowers/specs/2026-05-01-xs-abi-phase4e-demo-polish-design.md)
+- Phase 4e 实施计划：[`docs/superpowers/plans/2026-05-01-phase4e-demo-polish.md`](docs/superpowers/plans/2026-05-01-phase4e-demo-polish.md)
+- Phase 4e UAT 记录：[`docs/superpowers/notes/2026-05-01-phase4e-demo-polish-uat.md`](docs/superpowers/notes/2026-05-01-phase4e-demo-polish-uat.md)
