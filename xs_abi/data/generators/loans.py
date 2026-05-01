@@ -191,7 +191,8 @@ def gen_loans(
             if status == "NORMAL":
                 h = hazard_table.get((score_bin, product, channel, mob), 0.0)
                 if rng.random() < h:
-                    overdue_days = 30
+                    # 模拟违约发生在该月某天均匀分布；月底快照时 dpd 在 [1, 30] 区间
+                    overdue_days = int(rng.integers(1, 31))
                     status = "OVERDUE"
                 else:
                     # C2 fix: cap payment at remaining principal to avoid overpayment
