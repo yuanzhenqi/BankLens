@@ -1,15 +1,12 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-04-29）：** Phase 4c 完成（语义指标库扩充：5 域 / 12 张表全覆盖 / 18 个 metric / 4 个新前端图表 + 派生维度）。
+> **当前进度（2026-05-01）：** Phase 4d 完成（Vintage 矩阵分析：3 metric D1+/D7+/D30+ + heatmap + 客群拆 + 切片器 UI）。
 >
-> Phase 1 ✓ 语义层 + DuckDB 造数 + Ground Truth Manifest
-> Phase 2 ✓ NiceGUI 三栏前端 + AG-Grid + ECharts
-> Phase 3 ✓ 真 LLM + LangGraph 编排（Planner / Entity Linker / SQL Composer A+C / Viz Picker）
-> Phase 4a ✓ 单一 SOT 的 6 个 metric composer + A 路径扩展 + A→C 降级
-> Phase 4b ✓ C 路径 Validator + 单轮 Refiner + 前端 error UX
-> **Phase 4c ✓ 语义指标库扩充（5 域 / 18 metric / 4 个新图表 / 派生维度）**
-> Phase 4d ⏳ Critic agent（PII 误匹配等）
-> Phase 4e ⏳ Benchmark 30 题评测集 + Golden SQL 库（推后）
+> Phase 1-4c ✓（语义层 / 前端 / LLM / Validator / 语义库扩充 — 18 metric / 4 chart）
+> **Phase 4d ✓ Vintage 矩阵（3 metric / heatmap / 切片器 / small multiples / 放款金额参考列 / cumulative ever delinquent SQL）**
+> Phase 4e ⏳ 演示打磨（图表触发完善 / 数据字典页 / KPI bundle）
+> Phase 4f ⏳ vintage 扩展（charged_off / region / age_bin 客群）+ Critic agent
+> Phase 4g ⏳ Benchmark 30 题 + Golden SQL 库
 
 ## 快速开始
 
@@ -345,6 +342,30 @@ A 路径（治理指标）信任 per-metric composer，**不过 Validator**（�
 
 详见 [`docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md`](docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-28-phase4c-semantic-expansion.md) 与 [UAT 验收](docs/superpowers/notes/2026-04-29-phase4c-semantic-expansion-uat.md)。
 
+## Phase 4d — Vintage 矩阵分析
+
+银行风控看家招牌指标：把贷款按放款月份（cohort）分组，跟踪逾期率随 MOB 累积变化，形成上三角形态的矩阵。
+
+- **3 个新 metric**（A 路径，cumulative ever delinquent 语义）：
+  - `vintage_d1plus_rate` — ≥1 dpd
+  - `vintage_d7plus_rate` — ≥7 dpd
+  - `vintage_d30plus_rate` — ≥30 dpd（业内"M1 vintage"标杆）
+- **新图表类型 `heatmap`**：cohort × MOB → 颜色梯度（白→黄→红）
+- **客群拆**：4 个维度（channel / product_type / income_level / credit_score_bin），通过 dim_customer JOIN
+- **前端切片器 UI**：默认单 segment + Small multiples toggle 并排显示多客群 + heatmap/table 视图 toggle
+- **左侧放款金额参考列**：每个 cohort 对齐显示放款体量（识别 cohort 大小避免被噪音 cohort 误导）
+- **业务不变量** D1+ ≥ D7+ ≥ D30+：实数据 253/253 cells 通过；早期 MOB 92/111 cells 显著分层（最大 gap 1.72pp）
+- **Cumulative ever delinquent SQL**：window function `MAX OVER (PARTITION BY loan_id ORDER BY mob ROWS UNBOUNDED PRECEDING)`，DuckDB 原生支持
+- **造数 dpd 中间态**：hazard 命中时 dpd 在 [1,30] 均匀采样，让 D1+/D7+/D30+ 真分层
+
+业务价值：
+- 同 cohort 不同 MOB → 看 cohort 的逾期累积速度
+- 不同 cohort 同 MOB → 看客群质量漂移
+- 不同客群（segmented vintage）→ 看高/低收入、产品类型、渠道之间的 vintage 形态差异
+- 多阈值（D1+/D7+/D30+）→ 看早期/中期/严重逾期的占比拆分
+
+详见 [`docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md`](docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md) 与 [实施计划](docs/superpowers/plans/2026-04-30-phase4d-vintage.md) 与 [UAT](docs/superpowers/notes/2026-05-01-phase4d-vintage-uat.md)。
+
 ## 设计与实施文档
 
 - 设计稿：[`docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md`](docs/superpowers/specs/2026-04-22-xs-abi-nl2sql-design.md) — 完整 12 节系统架构（4 层架构 / 9 Agent + Orchestrator / 语义层 / 准确度工程 / 造数 / 沙箱 / 6 周里程碑 / 风险 / 决策摘要）
@@ -359,3 +380,6 @@ A 路径（治理指标）信任 per-metric composer，**不过 Validator**（�
 - Phase 4c 设计稿：[`docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md`](docs/superpowers/specs/2026-04-28-xs-abi-phase4c-semantic-expansion-design.md)
 - Phase 4c 实施计划：[`docs/superpowers/plans/2026-04-28-phase4c-semantic-expansion.md`](docs/superpowers/plans/2026-04-28-phase4c-semantic-expansion.md)
 - Phase 4c UAT 记录：[`docs/superpowers/notes/2026-04-29-phase4c-semantic-expansion-uat.md`](docs/superpowers/notes/2026-04-29-phase4c-semantic-expansion-uat.md)
+- Phase 4d 设计稿：[`docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md`](docs/superpowers/specs/2026-04-30-xs-abi-phase4d-vintage-design.md)
+- Phase 4d 实施计划：[`docs/superpowers/plans/2026-04-30-phase4d-vintage.md`](docs/superpowers/plans/2026-04-30-phase4d-vintage.md)
+- Phase 4d UAT 记录：[`docs/superpowers/notes/2026-05-01-phase4d-vintage-uat.md`](docs/superpowers/notes/2026-05-01-phase4d-vintage-uat.md)
