@@ -78,6 +78,12 @@ def index() -> None:
     _build_page()
 
 
+@ui.page("/dictionary")
+def dictionary_page() -> None:
+    from xs_abi.app.pages.dictionary import render_dictionary
+    render_dictionary()
+
+
 def _warmup() -> None:
     """启动时预热 bge-m3 + chromadb 向量索引，避免首次 query 报 RustBindingsAPI / 1032 等一过性错误.
 

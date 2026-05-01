@@ -19,6 +19,15 @@ def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
         f"background: {COLORS['bg_alt']}; "
         f"border-right: 1px solid {COLORS['border']};"
     ):
+        # 数据字典入口
+        (
+            ui.link("📚 数据字典", "/dictionary")
+            .style(
+                f"font-size: 11px; font-weight: 600; color: {COLORS['primary']}; "
+                f"text-decoration: none; margin-bottom: 8px;"
+            )
+        )
+
         # 指标树
         (
             ui.label("📊 指标树")
