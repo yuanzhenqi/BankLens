@@ -146,3 +146,6 @@ business_rules:
   - id: rule_stage_transition
     text: "M1→M2→M3 单向流转；exit_reason='escalated' 表示升级到下一 stage（不进入 recovered）"
     applies_to: [collection_recovery_rate]
+
+metric_groups:
+  collection_overview: [collection_case_count, collection_recovery_rate]

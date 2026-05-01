@@ -287,3 +287,7 @@ business_rules:
   - id: rule_psi_threshold
     text: "PSI <0.1 稳定 / 0.1-0.25 警戒 / >0.25 漂移；KS <0.2 弱 / 0.2-0.3 中 / >0.3 强"
     applies_to: [model_psi, model_ks]
+
+metric_groups:
+  approval_overview: [apply_count, approval_rate, reject_rate]
+  model_overview: [model_ks, model_psi, model_auc]

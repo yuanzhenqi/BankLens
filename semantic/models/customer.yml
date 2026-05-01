@@ -180,3 +180,6 @@ business_rules:
   - id: rule_register_window
     text: "新客获取统计以 register_date 落在统计期内为准"
     applies_to: [new_customer_count]
+
+metric_groups:
+  customer_overview: [customer_count, new_customer_count]

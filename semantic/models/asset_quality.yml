@@ -274,3 +274,7 @@ business_rules:
   - id: rule_repayment_period
     text: "每笔贷款的还款流水按 period_no 排序代表期次"
     applies_to: []
+
+metric_groups:
+  lending_overview: [new_loan_amount, principal_balance, avg_loan_amount]
+  asset_quality_overview: [overdue_rate_m3, overdue_rate_m1, principal_balance]

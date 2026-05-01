@@ -114,3 +114,6 @@ business_rules:
   - id: rule_vintage_cumulative_semantic
     text: "Cumulative ever delinquent: vintage cell (cohort, MOB) 表示该 cohort 累计有过逾期的占比，window function 累计 max"
     applies_to: [vintage_d1plus_rate, vintage_d7plus_rate, vintage_d30plus_rate]
+
+metric_groups:
+  vintage_overview: [vintage_d30plus_rate, vintage_d7plus_rate, vintage_d1plus_rate]
