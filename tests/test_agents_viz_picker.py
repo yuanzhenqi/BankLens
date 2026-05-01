@@ -9,9 +9,9 @@ from xs_abi.llm.mock import MockLLMClient
 
 
 def test_rule_kpi_for_single_value():
+    """Phase 4e: 单值 metric 默认走 bignumber（替代 kpi）；保留作为单值入口正向回归."""
     chart_type, option = pick_viz(["balance"], [[1234567]], "在贷余额")
-    assert chart_type == "kpi"
-    assert option["value"] == 1234567
+    assert chart_type == "bignumber"
 
 
 def test_rule_line_for_time_series():
@@ -161,3 +161,38 @@ def test_no_heatmap_when_metric_not_vintage():
     intent = ParsedIntent(metrics=["overdue_rate_m3"])  # 非 vintage
     chart_type, _ = pick_viz(columns, rows, "?", intent=intent)
     assert chart_type != "heatmap"
+
+
+# ===== Phase 4e: bignumber (单值 metric 默认) =====
+
+def test_pick_bignumber_for_single_value():
+    """单值 metric (1 row, 1 col, 数值非 None) → bignumber 替代 kpi 默认."""
+    from xs_abi.agents.viz_picker import pick_viz
+    chart_type, opt = pick_viz(
+        columns=["count"],
+        rows=[[12345]],
+        user_query="客户总数",
+    )
+    assert chart_type == "bignumber"
+
+
+def test_no_bignumber_for_null_value():
+    """rows[0][0] is None → 不走 bignumber，落 fallback."""
+    from xs_abi.agents.viz_picker import pick_viz
+    chart_type, _ = pick_viz(
+        columns=["count"],
+        rows=[[None]],
+        user_query="?",
+    )
+    assert chart_type != "bignumber"
+
+
+def test_no_bignumber_for_multi_row():
+    """多行不走 bignumber."""
+    from xs_abi.agents.viz_picker import pick_viz
+    chart_type, _ = pick_viz(
+        columns=["month", "amount"],
+        rows=[["2026-01", 100], ["2026-02", 200]],
+        user_query="?",
+    )
+    assert chart_type != "bignumber"

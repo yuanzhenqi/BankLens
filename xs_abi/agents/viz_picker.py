@@ -100,6 +100,19 @@ def _rule_bar_stacked(columns: list[str], rows: list[list]) -> tuple[str, dict] 
     return None
 
 
+def _rule_bignumber(columns, rows) -> tuple[str, dict] | None:
+    """单值 metric (1 row, 1 数值列，非 None) → bignumber（视觉更冲击的 KPI）."""
+    if (
+        len(rows) == 1
+        and len(columns) == 1
+        and rows[0]
+        and rows[0][0] is not None
+    ):
+        from xs_abi.app.components.result_chart import build_echart_option
+        return "bignumber", build_echart_option(columns, rows, "bignumber")
+    return None
+
+
 def _try_rules(columns: list[str], rows: list[list], intent=None) -> tuple[str, dict] | None:
     n_rows = len(rows)
     n_cols = len(columns)
@@ -110,7 +123,7 @@ def _try_rules(columns: list[str], rows: list[list], intent=None) -> tuple[str, 
     if result is not None:
         return result
     # Phase 4c 新规则（funnel > pie > multi-line(时间×维) > bar_stacked(维×维)，时间维度让位 multi-line）
-    for rule in (_rule_funnel, _rule_pie, _rule_multi_line, _rule_bar_stacked):
+    for rule in (_rule_funnel, _rule_pie, _rule_multi_line, _rule_bar_stacked, _rule_bignumber):
         result = rule(columns, rows)
         if result is not None:
             return result
