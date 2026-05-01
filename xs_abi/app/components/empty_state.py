@@ -29,18 +29,29 @@ def empty_state(on_submit: Callable[[str], None]) -> None:
             .on("keydown.enter", lambda e: _submit(input_box, on_submit))
         )
 
-        # 推荐 chip 行
-        with ui.row().classes("gap-2 mt-3"):
+        # 推荐 chip 行（覆盖 Phase 4c/4d/4e 新能力）
+        with ui.row().classes("gap-2 mt-3 flex-wrap justify-center").style(
+            "max-width: 720px;"
+        ):
             for label in [
-                "📊 消费贷 M3+ 趋势",
-                "💰 在贷余额",
-                "✅ 审批通过率",
+                "📊 今年三月份消费贷的不良率",   # A path KPI
+                "👥 客户数按年龄段",             # 派生 dim → pie
+                "📞 催收案件按 stage",           # funnel
+                "📈 消费贷 vintage 表现",        # heatmap (Phase 4d)
+                "💼 放款情况",                   # KPI bundle (Phase 4e Sub-3)
+                "📉 model_v2 PSI 趋势",         # line（4c）
             ]:
                 (
                     ui.chip(label, color="white")
                     .props("outline clickable")
                     .style(f"border-color: {COLORS['border']};")
-                    .on("click", lambda l=label: on_submit(l))
+                    .on(
+                        "click",
+                        # 去掉 emoji 前缀，仅传文字内容
+                        lambda l=label: on_submit(
+                            l.split(" ", 1)[1] if " " in l else l
+                        ),
+                    )
                 )
 
 

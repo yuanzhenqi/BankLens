@@ -79,7 +79,7 @@ async def test_initial_page_shows_empty_state(user: User):
 async def test_clicking_recommended_chip_runs_query(user: User):
     """点推荐 chip → 应看到结果."""
     await user.open("/")
-    await user.should_see("📊 消费贷 M3+ 趋势")
-    user.find("📊 消费贷 M3+ 趋势").click()
+    await user.should_see("📊 今年三月份消费贷的不良率")
+    user.find("📊 今年三月份消费贷的不良率").click()
     # 等待结果（最多重试 30 次）
     await user.should_see("命中治理指标", retries=30)
