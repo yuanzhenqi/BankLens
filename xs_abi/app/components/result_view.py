@@ -45,6 +45,16 @@ def result_view(state: AppState) -> None:
                 )
             )
 
+    # Phase 4d: vintage chart 走专用 view（含切片器 + 视图 toggle）
+    if result.chart_type == "heatmap":
+        from xs_abi.app.components.vintage_view import vintage_view
+        vintage_view(result)
+        # vintage view 自带视图切换；在主区下方提供 SQL 折叠面板
+        with ui.expansion("查看 SQL", icon="code").classes("w-full"):
+            from xs_abi.app.components.result_sql import result_sql
+            result_sql(result)
+        return
+
     # Tab 切换
     with ui.tabs().classes("w-full") as tabs:
         tab_table = ui.tab("📊 数据表格")
