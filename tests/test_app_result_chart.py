@@ -66,3 +66,46 @@ def test_bar_default_unchanged():
     assert opt["series"][0]["type"] == "bar"
     # 必须没有 stack 字段，或 stack 字段不存在/为空
     assert opt["series"][0].get("stack") in (None, "")
+
+
+def test_heatmap_basic():
+    """vintage 6 列结果 → heatmap option（segment='all' filter）."""
+    from xs_abi.app.components.result_chart import build_echart_option
+    rows = [
+        ("2025-01-01", 0, "all", 0.0, 1000000.0, 100),
+        ("2025-01-01", 1, "all", 0.05, 1000000.0, 100),
+        ("2025-01-01", 2, "all", 0.10, 1000000.0, 100),
+        ("2025-02-01", 0, "all", 0.0, 800000.0, 80),
+        ("2025-02-01", 1, "all", 0.04, 800000.0, 80),
+    ]
+    columns = ["cohort", "mob", "segment", "dpd_rate", "cohort_amount", "cohort_count"]
+    opt = build_echart_option(columns, rows, "heatmap")
+    assert opt["series"][0]["type"] == "heatmap"
+    assert "visualMap" in opt
+    # X 轴 MOB
+    assert opt["xAxis"]["data"] == ["0", "1", "2"]
+    # Y 轴 cohort 倒序（最新在顶）
+    assert "2025-02" in opt["yAxis"]["data"][0]
+    assert "2025-01" in opt["yAxis"]["data"][1]
+
+
+def test_heatmap_filters_segment_default_all():
+    """多 segment 时只渲染 'all' 段（默认）."""
+    from xs_abi.app.components.result_chart import build_echart_option
+    rows = [
+        ("2025-01-01", 1, "all", 0.05, 1.0, 100),
+        ("2025-01-01", 1, "branch", 0.04, 1.0, 50),
+        ("2025-01-01", 1, "app", 0.06, 1.0, 50),
+    ]
+    columns = ["cohort", "mob", "segment", "dpd_rate", "cohort_amount", "cohort_count"]
+    opt = build_echart_option(columns, rows, "heatmap")
+    series_data = opt["series"][0]["data"]
+    # 只有 'all' 段被渲染：1 个 cell
+    assert len(series_data) == 1
+
+
+def test_heatmap_empty_rows_skips():
+    from xs_abi.app.components.result_chart import build_echart_option
+    columns = ["cohort", "mob", "segment", "dpd_rate", "cohort_amount", "cohort_count"]
+    opt = build_echart_option(columns, [], "heatmap")
+    assert opt == {"_skip": True}

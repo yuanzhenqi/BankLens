@@ -30,6 +30,8 @@ def build_echart_option(
         return _pie_option(columns, rows)
     if chart_type == "funnel":
         return _funnel_option(columns, rows)
+    if chart_type == "heatmap":
+        return _heatmap_option(columns, rows)
     return {"_skip": True}
 
 
@@ -195,6 +197,59 @@ def _funnel_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
                 "lineStyle": {"width": 1, "type": "solid"},
             },
             "data": data,
+        }],
+    }
+
+
+def _heatmap_option(
+    columns: list[str],
+    rows: list[list],
+    selected_segment: str = "all",
+) -> dict:
+    """Vintage heatmap — cohort × MOB → dpd_rate 颜色梯度.
+
+    输入 6 列 [cohort, mob, segment, dpd_rate, cohort_amount, cohort_count].
+    仅渲染 segment = selected_segment 的行（默认 'all'）.
+    Y 轴 cohort 倒序（最新在顶）.
+    """
+    if not rows:
+        return {"_skip": True}
+    filtered = [r for r in rows if str(r[2]) == selected_segment]
+    if not filtered:
+        return {"_skip": True}
+    cohorts = sorted({str(r[0]) for r in filtered}, reverse=True)
+    mobs = sorted({int(r[1]) for r in filtered})
+    cohort_to_idx = {c: i for i, c in enumerate(cohorts)}
+    mob_to_idx = {m: i for i, m in enumerate(mobs)}
+    data = [
+        [mob_to_idx[int(r[1])], cohort_to_idx[str(r[0])], r[3]]
+        for r in filtered
+    ]
+    return {
+        "tooltip": {"position": "top"},
+        "grid": {"top": 50, "bottom": 60, "left": 80, "right": 30},
+        "xAxis": {
+            "type": "category",
+            "data": [str(m) for m in mobs],
+            "name": "MOB",
+        },
+        "yAxis": {
+            "type": "category",
+            "data": cohorts,
+            "name": "Cohort",
+        },
+        "visualMap": {
+            "min": 0, "max": 0.10,
+            "calculable": True,
+            "orient": "horizontal",
+            "left": "center",
+            "bottom": 10,
+            "inRange": {"color": ["#ffffff", "#fffacd", "#dc2626"]},
+        },
+        "series": [{
+            "type": "heatmap",
+            "data": data,
+            "label": {"show": True, "formatter": "{c}"},
         }],
     }
 
