@@ -183,25 +183,62 @@ def _make_refiner_node(llm: LLMClient):
     return node
 
 
-def _make_executor_node(db_path: Path):
+def _make_executor_node(db_path: Path, llm: LLMClient):
     async def node(state: QueryState) -> QueryState:
         if state.execution_error:
             return state
         intent = state.parsed_intent
         metrics = (intent.metrics if intent else []) or []
 
-        # Phase 4e: 多 metric → 并行执行 + bundle 输出
+        # Phase 4e: 多 metric → 并行执行 + bundle 输出（A→C fallback per metric）
         if len(metrics) > 1:
             from xs_abi.data.metrics import COMPOSERS
+            from xs_abi.data.metrics._builder import UnsupportedDimensions
             t0 = time.time()
             bundle: list[dict] = []
             for metric_name in metrics:
-                if metric_name not in COMPOSERS:
-                    bundle.append({"metric": metric_name, "error": f"未知 metric: {metric_name}"})
-                    continue
+                sub_intent = intent.model_copy(update={"metrics": [metric_name]})
+                # A path 尝试
+                a_error: str | None = None
+                sub_sql: str | None = None
+                path: str = "A"
+                if metric_name in COMPOSERS:
+                    try:
+                        sub_sql = COMPOSERS[metric_name](sub_intent)
+                        path = "A"
+                    except UnsupportedDimensions as e:  # noqa: BLE001
+                        a_error = str(e)
+                        sub_sql = None
+                    except Exception as e:  # noqa: BLE001
+                        a_error = str(e)
+                        sub_sql = None
+                else:
+                    a_error = f"未知 metric: {metric_name}"
+
+                # A 失败 → 尝试 C path（LLM + Validator 沙箱）
+                if sub_sql is None:
+                    try:
+                        c_sql, _rationale = await compose_c(
+                            sub_intent, state.user_query, llm,
+                        )
+                        v = validate(c_sql, db_path)
+                        if not v.ok:
+                            bundle.append({
+                                "metric": metric_name,
+                                "error": f"A: {a_error}; C: Validator 拒 ({v.error})",
+                            })
+                            continue
+                        sub_sql = v.sql
+                        path = "C"
+                    except Exception as e:  # noqa: BLE001
+                        bundle.append({
+                            "metric": metric_name,
+                            "error": f"A: {a_error}; C 失败: {e}",
+                        })
+                        continue
+
+                # 执行 SQL
                 try:
-                    sub_intent = intent.model_copy(update={"metrics": [metric_name]})
-                    sub_sql = COMPOSERS[metric_name](sub_intent)
                     with duckdb.connect(str(db_path), read_only=True) as con:
                         df = con.execute(sub_sql).fetchdf()
                     for col in df.columns:
@@ -212,9 +249,10 @@ def _make_executor_node(db_path: Path):
                         "columns": list(df.columns),
                         "rows": df.values.tolist(),
                         "sql": sub_sql,
+                        "path": path,
                     })
                 except Exception as e:  # noqa: BLE001
-                    bundle.append({"metric": metric_name, "error": str(e)})
+                    bundle.append({"metric": metric_name, "error": f"DuckDB 执行失败: {e}"})
             duration = int((time.time() - t0) * 1000)
             state.kpi_bundle = bundle
             # 兼容现有 state：第一个成功 metric 当主结果（下游 result_view / final_result）
@@ -224,9 +262,10 @@ def _make_executor_node(db_path: Path):
                 state.rows = primary["rows"]
                 state.generated_sql = primary["sql"]
             n_ok = sum(1 for b in bundle if "error" not in b)
+            n_c = sum(1 for b in bundle if b.get("path") == "C")
             state.agent_trace.append(AgentStep(
                 name="Executor", duration_ms=duration, status="success",
-                summary=f"bundle {n_ok}/{len(bundle)} metric 成功",
+                summary=f"bundle {n_ok}/{len(bundle)} metric 成功 (C 路径 fallback: {n_c})",
             ))
             return state
 
@@ -327,7 +366,7 @@ def build_graph(llm: LLMClient, vector_store: VectorStore, db_path: Path):
     g.add_node("composer", _make_composer_node(llm))
     g.add_node("validator", _make_validator_node(db_path))
     g.add_node("refiner", _make_refiner_node(llm))
-    g.add_node("executor", _make_executor_node(db_path))
+    g.add_node("executor", _make_executor_node(db_path, llm))
     g.add_node("viz_picker", _make_viz_picker_node(llm))
 
     g.add_edge(START, "planner")

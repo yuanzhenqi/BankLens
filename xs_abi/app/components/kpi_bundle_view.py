@@ -31,9 +31,113 @@ def _format_value(v: Any) -> str:
     return f"{f:.2f}".rstrip("0").rstrip(".") or "0"
 
 
+def group_bundle_by_first_col(bundle: list[dict]) -> dict[str, list[dict]]:
+    """按 entry 第一列列名分桶（time_col 同名的 metric 可合并到一张表）.
+
+    返回 {first_col_name: [entry, ...]}；error entry 与 0 行 entry 跳过.
+    """
+    groups: dict[str, list[dict]] = {}
+    for e in bundle:
+        if "error" in e or not e.get("rows") or not e.get("columns"):
+            continue
+        if len(e.get("rows", [])) <= 1:
+            # 单行无需合并；放到 'single_row' 桶
+            groups.setdefault("__single_row__", []).append(e)
+            continue
+        first_col = e["columns"][0]
+        groups.setdefault(first_col, []).append(e)
+    return groups
+
+
+def merge_group_rows(entries: list[dict]) -> tuple[list[str], list[dict]]:
+    """合并同 first_col 的 entries 为单表 [first_col, metric1, metric2, ...].
+
+    每 entry 取最右列作为 metric value.
+    返回 (col_names, row_dicts).
+    """
+    if not entries:
+        return [], []
+    first_col = entries[0]["columns"][0]
+    metric_names = [e["metric"] for e in entries]
+
+    merged: dict = {}  # first_col_value → {metric_name: value}
+    for entry in entries:
+        for r in entry["rows"]:
+            key = r[0]
+            value = r[-1]  # 最右列是数值
+            merged.setdefault(key, {})[entry["metric"]] = value
+
+    col_names = [first_col] + metric_names
+    sorted_keys = sorted(merged.keys())
+    row_dicts = [
+        {first_col: k, **{m: merged[k].get(m) for m in metric_names}}
+        for k in sorted_keys
+    ]
+    return col_names, row_dicts
+
+
+# === 兼容老 API（test 仍可用，但 result_view 已切到分桶逻辑）===
+
+def can_merge_bundle_rows(bundle: list[dict]) -> bool:
+    """老 API：保留向后兼容；新代码用 group_bundle_by_first_col."""
+    groups = group_bundle_by_first_col(bundle)
+    # 至少有一个非 single_row 桶含 ≥2 entries
+    return any(
+        k != "__single_row__" and len(v) >= 2
+        for k, v in groups.items()
+    )
+
+
+def merge_bundle_rows(bundle: list[dict]) -> tuple[list[str], list[dict]]:
+    """老 API：返回最大可合并桶."""
+    groups = group_bundle_by_first_col(bundle)
+    best = max(
+        (v for k, v in groups.items() if k != "__single_row__" and len(v) >= 2),
+        key=len,
+        default=[],
+    )
+    return merge_group_rows(best) if best else ([], [])
+
+
+def _detect_value_col_idx(columns: list[str], rows: list) -> int:
+    """检测哪一列是数值列。
+    单列 → 0；多列 → 跳过时间/分类列，返回最右数值列索引。
+    """
+    if not columns:
+        return 0
+    if len(columns) == 1:
+        return 0
+    # 多列时：第一行最后一个数值列就是 metric 值（time/cat 在前，value 在尾）
+    if rows and len(rows[0]) >= 2:
+        # 倒序找第一个 numeric 值
+        for i in range(len(rows[0]) - 1, -1, -1):
+            v = rows[0][i]
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                return i
+    return len(columns) - 1
+
+
+def _sparkline_option(values: list[float]) -> dict:
+    """ECharts mini-line（sparkline）option，无坐标轴只画趋势."""
+    return {
+        "grid": {"top": 5, "bottom": 5, "left": 5, "right": 5},
+        "xAxis": {"type": "category", "show": False, "data": list(range(len(values)))},
+        "yAxis": {"type": "value", "show": False},
+        "series": [{
+            "type": "line", "data": values, "smooth": True,
+            "symbol": "circle", "symbolSize": 4,
+            "lineStyle": {"color": COLORS["primary"], "width": 2},
+            "itemStyle": {"color": COLORS["primary"]},
+            "areaStyle": {"color": "rgba(59, 130, 246, 0.1)"},
+        }],
+        "tooltip": {"trigger": "axis"},
+    }
+
+
 def kpi_bundle_view(result: Any) -> None:
     """multi-metric KPI grid 渲染。
 
+    单行：大字号 KPI；多行：sparkline + 主值（最新值）.
     result 应有 kpi_bundle 字段（list of dict {metric, columns, rows, sql, error?}）.
     """
     bundle = getattr(result, "kpi_bundle", None) or []
@@ -49,17 +153,55 @@ def kpi_bundle_view(result: Any) -> None:
                 ui.label(metric_name).style(
                     f"font-size: 11px; color: {COLORS['text_dim']};"
                 )
+                if entry.get("path") == "C":
+                    ui.label("⚠ C 路径").style(
+                        f"font-size: 10px; padding: 2px 6px; border-radius: 3px; "
+                        f"background: {COLORS['warning_bg']}; color: {COLORS['warning']}; "
+                        f"width: fit-content; margin-bottom: 4px;"
+                    )
                 if "error" in entry:
                     ui.label(f"⚠ {entry['error']}").style(
                         f"font-size: 12px; color: {COLORS['warning']};"
                     )
+                    continue
+                rows = entry.get("rows", [])
+                columns = entry.get("columns", [])
+                if not rows:
+                    ui.label("—").style(
+                        f"font-size: 32px; color: {COLORS['text_dim']};"
+                    )
+                    continue
+                value_col = _detect_value_col_idx(columns, rows)
+                if len(rows) == 1:
+                    # 单值 KPI：大字号
+                    val = rows[0][value_col] if value_col < len(rows[0]) else None
+                    ui.label(_format_value(val)).style(
+                        f"font-size: 32px; font-weight: bold; color: {COLORS['primary']};"
+                    )
                 else:
-                    rows = entry.get("rows", [])
-                    if rows and len(rows[0]) >= 1:
-                        ui.label(_format_value(rows[0][0])).style(
-                            f"font-size: 32px; font-weight: bold; color: {COLORS['primary']};"
+                    # 多行：最新值（最后一行）+ sparkline 趋势
+                    latest_val = rows[-1][value_col] if value_col < len(rows[-1]) else None
+                    ui.label(_format_value(latest_val)).style(
+                        f"font-size: 24px; font-weight: bold; color: {COLORS['primary']};"
+                    )
+                    # sparkline mini-chart
+                    values = [
+                        r[value_col]
+                        for r in rows
+                        if value_col < len(r) and isinstance(r[value_col], (int, float))
+                    ]
+                    if len(values) >= 2:
+                        ui.echart(_sparkline_option(values)).style(
+                            "width: 100%; height: 50px;"
                         )
-                    else:
-                        ui.label("—").style(
-                            f"font-size: 32px; color: {COLORS['text_dim']};"
-                        )
+                    # 显示首末时间轴范围
+                    if len(rows[0]) > value_col:
+                        # 假设第 0 列是时间/分类（不是 value 列）
+                        time_idx = 0 if value_col != 0 else None
+                        if time_idx is not None:
+                            ui.label(
+                                f"{rows[0][time_idx]} → {rows[-1][time_idx]} "
+                                f"({len(rows)} 条)"
+                            ).style(
+                                f"font-size: 10px; color: {COLORS['text_dim']};"
+                            )
