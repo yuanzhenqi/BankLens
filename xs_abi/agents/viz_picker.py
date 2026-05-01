@@ -27,6 +27,9 @@ _PIE_DIMS = {
 # Phase 4c：漏斗候选维度（stage 流失类）
 _FUNNEL_DIMS = {"enter_stage", "decision", "apply_status", "exit_reason"}
 
+# Phase 4d：vintage metric 前缀（用于 _rule_heatmap 识别）
+_VINTAGE_METRIC_PREFIXES = ("vintage_",)
+
 
 class _VizResponse(BaseModel):
     chart_type: str
@@ -38,9 +41,10 @@ def pick_viz(
     rows: list[list],
     user_query: str,
     llm: LLMClient | None = None,
+    intent=None,  # ParsedIntent，用于 vintage 等需要看 metric 名的规则
 ) -> Any:
     """返回 (chart_type, echarts_option)；llm 传入时未命中规则会异步调用."""
-    rule_result = _try_rules(columns, rows)
+    rule_result = _try_rules(columns, rows, intent=intent)
     if rule_result is not None:
         return rule_result
 
@@ -48,6 +52,17 @@ def pick_viz(
         return "table", _table_option(columns, rows)
 
     return _llm_fallback(columns, rows, user_query, llm)
+
+
+def _rule_heatmap(columns: list[str], rows: list[list], intent) -> tuple[str, dict] | None:
+    """vintage metric 输出（6 列含 cohort/mob/segment/dpd_rate/cohort_amount/cohort_count）→ heatmap."""
+    expected_cols = {"cohort", "mob", "segment", "dpd_rate", "cohort_amount", "cohort_count"}
+    if intent and set(columns) >= expected_cols and rows:
+        if any(m.startswith(_VINTAGE_METRIC_PREFIXES)
+               for m in (intent.metrics or [])):
+            from xs_abi.app.components.result_chart import build_echart_option
+            return "heatmap", build_echart_option(columns, rows, "heatmap")
+    return None
 
 
 def _rule_funnel(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
@@ -85,11 +100,15 @@ def _rule_bar_stacked(columns: list[str], rows: list[list]) -> tuple[str, dict] 
     return None
 
 
-def _try_rules(columns: list[str], rows: list[list]) -> tuple[str, dict] | None:
+def _try_rules(columns: list[str], rows: list[list], intent=None) -> tuple[str, dict] | None:
     n_rows = len(rows)
     n_cols = len(columns)
     if n_rows == 0 or n_cols == 0:
         return None
+    # Phase 4d: heatmap (vintage) 优先级最高 — 需 intent
+    result = _rule_heatmap(columns, rows, intent)
+    if result is not None:
+        return result
     # Phase 4c 新规则（funnel > pie > multi-line(时间×维) > bar_stacked(维×维)，时间维度让位 multi-line）
     for rule in (_rule_funnel, _rule_pie, _rule_multi_line, _rule_bar_stacked):
         result = rule(columns, rows)
@@ -175,6 +194,6 @@ async def _llm_fallback(
         schema=_VizResponse,
         temperature=0.0,
     )
-    valid = ("kpi", "bignumber", "line", "bar", "bar_stacked", "pie", "funnel", "table")
+    valid = ("kpi", "bignumber", "line", "bar", "bar_stacked", "pie", "funnel", "heatmap", "table")
     chart_type = resp.chart_type if resp.chart_type in valid else "table"
     return chart_type, _table_option(columns, rows)

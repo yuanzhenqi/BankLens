@@ -12,6 +12,7 @@ chart_type 必须是以下之一：
 - bar_stacked: 二维 GROUP BY（如月度 × 产品类型）
 - pie: 单维构成（≤10 个分类）
 - funnel: stage 流失（如 M1→M2→M3 催收漏斗）
+- heatmap: vintage 矩阵 (cohort × MOB)；仅 vintage metric 触发，由规则层处理（LLM 兜底通常不需要选）
 - table: 兜底
 
-输出 JSON: {"chart_type": "kpi" | "bignumber" | "line" | "bar" | "bar_stacked" | "pie" | "funnel" | "table", "reason": "<≤20 字>"}
+输出 JSON: {"chart_type": "kpi" | "bignumber" | "line" | "bar" | "bar_stacked" | "pie" | "funnel" | "heatmap" | "table", "reason": "<≤20 字>"}

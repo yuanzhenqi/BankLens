@@ -137,3 +137,27 @@ def test_pick_funnel_takes_precedence_over_pie():
         user_query="?",
     )
     assert chart_type == "funnel"
+
+
+# ===== Phase 4d: heatmap (vintage) =====
+
+def test_pick_heatmap_for_vintage_metric():
+    """vintage metric 6 列输出 → heatmap."""
+    from xs_abi.agents.viz_picker import pick_viz
+    from xs_abi.agents.state import ParsedIntent
+    columns = ["cohort", "mob", "segment", "dpd_rate", "cohort_amount", "cohort_count"]
+    rows = [("2025-01-01", 0, "all", 0.0, 1.0, 100)]
+    intent = ParsedIntent(metrics=["vintage_d30plus_rate"])
+    chart_type, _ = pick_viz(columns, rows, "vintage 表现", intent=intent)
+    assert chart_type == "heatmap"
+
+
+def test_no_heatmap_when_metric_not_vintage():
+    """非 vintage metric 即使列形态相同也不走 heatmap（误判保护）."""
+    from xs_abi.agents.viz_picker import pick_viz
+    from xs_abi.agents.state import ParsedIntent
+    columns = ["cohort", "mob", "segment", "dpd_rate", "cohort_amount", "cohort_count"]
+    rows = [("2025-01-01", 0, "all", 0.0, 1.0, 100)]
+    intent = ParsedIntent(metrics=["overdue_rate_m3"])  # 非 vintage
+    chart_type, _ = pick_viz(columns, rows, "?", intent=intent)
+    assert chart_type != "heatmap"

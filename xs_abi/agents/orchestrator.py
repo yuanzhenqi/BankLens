@@ -218,7 +218,10 @@ def _make_viz_picker_node(llm: LLMClient):
             return state
         t0 = time.time()
         try:
-            result = pick_viz(state.columns, state.rows, state.user_query, llm=llm)
+            result = pick_viz(
+                state.columns, state.rows, state.user_query,
+                llm=llm, intent=state.parsed_intent,
+            )
             if asyncio.iscoroutine(result):
                 chart_type, option = await result
             else:
