@@ -144,3 +144,22 @@ def test_fpd_count_subset_relationship_via_composers(db):
         n30 = counts["fpd_d30_count"].get(product, 0)
         assert n30 <= n7 <= n1, f"{product} D30+={n30} D7+={n7} D1+={n1}"
     con.close()
+
+
+@pytest.mark.parametrize("metric,col", [
+    ("fpd_d1_rate", "first_fpd1_date"),
+    ("fpd_d7_rate", "first_fpd7_date"),
+    ("fpd_d30_rate", "first_fpd30_date"),
+])
+def test_fpd_rate_metrics_within_zero_one(db, metric, col):
+    intent = ParsedIntent(metrics=[metric], dimensions=["product_type"], filters={})
+    sql = COMPOSERS[metric](intent)
+    assert col in sql
+    assert "dwm_fpd" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    for r in rows:
+        if r[-1] is not None:
+            assert 0 <= float(r[-1]) <= 1, f"{metric} rate={r[-1]}"
+    con.close()

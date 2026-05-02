@@ -442,6 +442,66 @@ metrics:
     certified: true
     version: "1.0"
 
+  - name: fpd_d1_rate
+    label: "D1+ 首逾率"
+    description: "首次 overdue_days >= 1 的占比"
+    synonyms: [D1首逾率, 首日逾期率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN first_fpd1_date IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_fpd
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwm_fpd
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d7_rate
+    label: "D7+ 首逾率"
+    description: "首次 overdue_days >= 7 的占比"
+    synonyms: [D7首逾率, 七日首逾率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN first_fpd7_date IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_fpd
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwm_fpd
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d30_rate
+    label: "D30+ 首逾率"
+    description: "首次 overdue_days >= 30 的占比（M1 首逾率）"
+    synonyms: [D30首逾率, M1首逾率, 30日首逾率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN first_fpd30_date IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_fpd
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwm_fpd
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
 joins: []
 
 business_rules:
