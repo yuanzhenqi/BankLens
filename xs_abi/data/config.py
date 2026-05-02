@@ -76,6 +76,23 @@ class ProductConfig(_Base):
     rate_range: str
 
 
+class CreditGrantConfig(_Base):
+    grant_probabilities: dict[str, float]
+    score_multiplier: list[float] = Field(min_length=5, max_length=5)
+    status_distribution: dict[str, float]
+    base_limits: dict[str, dict[str, float]]
+    expire_days: int = 730
+
+    @model_validator(mode="after")
+    def _check(self) -> "CreditGrantConfig":
+        if abs(sum(self.status_distribution.values()) - 1.0) > 1e-6:
+            raise ValueError("status_distribution 必须和为 1.0")
+        for p, v in self.grant_probabilities.items():
+            if not 0 <= v <= 1:
+                raise ValueError(f"grant_probabilities[{p}]={v} 超界")
+        return self
+
+
 class SeedConfig(_Base):
     seed: int
     date_start: date
@@ -91,6 +108,7 @@ class SeedConfig(_Base):
     customer: CustomerConfig
     products: list[ProductConfig]
     regions: dict[str, list[str]]
+    credit_grant: CreditGrantConfig
 
     @model_validator(mode="after")
     def _check_date_range(self) -> "SeedConfig":

@@ -82,3 +82,19 @@ regions:
   华南: [广东]
   华中: [湖北]
   西南: [四川]
+
+credit_grant:
+  grant_probabilities:
+    CC: 0.7
+    CL: 0.5
+    AUTO: 0.3
+  score_multiplier: [1.6, 1.2, 1.0, 0.8, 0.6]
+  status_distribution:
+    ACTIVE: 0.95
+    EXPIRED: 0.04
+    FROZEN: 0.01
+  base_limits:
+    high:    { CC: 50000, CL: 200000, AUTO: 500000 }
+    middle:  { CC: 30000, CL: 100000, AUTO: 300000 }
+    low:     { CC: 10000, CL: 50000,  AUTO: 100000 }
+  expire_days: 730
