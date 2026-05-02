@@ -82,6 +82,29 @@ datasources:
       - { name: sample_cnt, type: int }
       - { name: reject_rate, type: double }
 
+  - name: dwd_fraud_detection
+    type: duckdb
+    entity: apply
+    description: "反欺诈识别（Phase 4g）"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: fraud_score, type: "decimal(6,4)" }
+      - { name: fraud_type, type: string }
+      - { name: is_flagged, type: boolean }
+      - { name: detection_date, type: date }
+
+  - name: dim_fraud_type
+    type: duckdb
+    entity: apply
+    description: "反欺诈类型字典（Phase 4g）"
+    grain: fraud_type
+    fields:
+      - { name: fraud_type, type: string }
+      - { name: fraud_desc, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+
   - name: dwm_application
     type: duckdb
     entity: apply
@@ -169,6 +192,37 @@ dimensions:
     source: { datasource: dwd_strategy_decision, field: decision_date }
     type: time
     grains: [day, week, month, quarter, year]
+    default_grain: month
+
+  - name: fraud_type
+    label: "欺诈类型"
+    synonyms: [欺诈类型, fraud type]
+    source: { datasource: dwd_fraud_detection, field: fraud_type }
+    type: categorical
+    values:
+      - { value: DEVICE_REUSE, label: 设备复用 }
+      - { value: IP_MISMATCH, label: IP异地 }
+      - { value: ID_FAKE, label: 身份伪造 }
+      - { value: ADDRESS_BLACKLIST, label: 地址黑名单 }
+      - { value: TRANSACTION_RISK, label: 交易风险 }
+      - { value: VELOCITY_ABNORMAL, label: 频次异常 }
+      - { value: OTHER, label: 其他 }
+
+  - name: is_flagged
+    label: "是否欺诈拦截"
+    synonyms: [拦截, flagged, 反欺诈拦截]
+    source: { datasource: dwd_fraud_detection, field: is_flagged }
+    type: categorical
+    values:
+      - { value: "true", label: 拦截 }
+      - { value: "false", label: 通过 }
+
+  - name: detection_date
+    label: "反欺诈检测日期"
+    synonyms: [检测日期, 反欺诈日期]
+    source: { datasource: dwd_fraud_detection, field: detection_date }
+    type: time
+    grains: [day, month, quarter]
     default_grain: month
 
 metrics:
@@ -289,6 +343,58 @@ metrics:
     version: "1.0"
     business_rules:
       - "AUC <0.7 弱 / 0.7-0.85 中 / >0.85 强"
+
+  - name: fraud_detection_count
+    label: "反欺诈识别量"
+    description: "反欺诈识别申请总数"
+    synonyms: [反欺诈识别量, 反欺诈识别数, 反欺诈数量]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_fraud_detection
+    format: number
+    precision: 0
+    valid_dimensions: [fraud_type, is_flagged, detection_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fraud_block_rate
+    label: "反欺诈拦截率"
+    description: "反欺诈拦截笔数 / 反欺诈识别总数"
+    synonyms: [反欺诈拦截率, 拦截率, 欺诈拦截率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN is_flagged THEN 1 ELSE 0 END)"
+      datasource: dwd_fraud_detection
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwd_fraud_detection
+    format: percent
+    precision: 4
+    valid_dimensions: [fraud_type, detection_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fraud_score_avg
+    label: "平均欺诈分"
+    description: "反欺诈分均值（0-1，越高越可疑）"
+    synonyms: [平均欺诈分, 平均欺诈得分, 欺诈均分]
+    type: simple
+    sql: "AVG(fraud_score)"
+    datasource: dwd_fraud_detection
+    format: number
+    precision: 4
+    valid_dimensions: [fraud_type, is_flagged, detection_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
 
 joins:
   - name: apply_to_score

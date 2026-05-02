@@ -29,10 +29,12 @@ from xs_abi.data.generators.credit_grant import gen_credit_grant
 from xs_abi.data.generators.customers import gen_customers
 from xs_abi.data.generators.decisions import gen_decisions
 from xs_abi.data.generators.features import gen_features
+from xs_abi.data.generators.fraud_detection import gen_fraud_detection
 from xs_abi.data.generators.loans import gen_loans
 from xs_abi.data.generators.monitor import gen_monitor
 from xs_abi.data.generators.products import gen_products
 from xs_abi.data.generators.scores import gen_scores
+from xs_abi.data.generators.static_dictionaries import get_fraud_types
 from xs_abi.data.generators.tags import gen_customer_tags
 from xs_abi.data.schema import create_schema
 from xs_abi.data.views import create_dwm_views, load_registry
@@ -96,6 +98,9 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         # 11: 授信表（依赖 customers + loans 派生 used_amount）
         credit_grants = gen_credit_grant(customers, snapshot, cfg.credit_grant, rng)
 
+        # 12: 反欺诈识别（每笔 apply 都过）
+        fraud_detect = gen_fraud_detection(applies, rng)
+
         # 写入 DuckDB（按 DDL 顺序）
         _insert(con, "dim_customer", customers)
         _insert(con, "dim_customer_tag", tags)
@@ -110,8 +115,10 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dwd_collection_action", actions)
         _insert(con, "dws_model_monitor_daily", monitor)
         _insert(con, "dwd_credit_grant", credit_grants)
+        _insert(con, "dim_fraud_type", get_fraud_types())
+        _insert(con, "dwd_fraud_detection", fraud_detect)
 
-        # 12: dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
+        # 13: dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
         registry = load_registry(Path("semantic/views/_registry.yml"))
         create_dwm_views(con, registry, Path("semantic/views"))
 
