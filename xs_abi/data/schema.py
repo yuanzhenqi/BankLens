@@ -16,6 +16,7 @@ ALL_TABLES: list[str] = [
     "dwd_collection_case",
     "dwd_collection_action",
     "dws_model_monitor_daily",
+    "dwd_credit_grant",
 ]
 
 
@@ -146,6 +147,17 @@ CREATE TABLE IF NOT EXISTS dws_model_monitor_daily (
     auc DOUBLE,
     sample_cnt INTEGER,
     reject_rate DOUBLE
+);
+
+CREATE TABLE IF NOT EXISTS dwd_credit_grant (
+    grant_id      VARCHAR PRIMARY KEY,
+    cust_id       VARCHAR NOT NULL,
+    product_type  VARCHAR NOT NULL,
+    credit_limit  DECIMAL(18,2) NOT NULL,
+    used_amount   DECIMAL(18,2) DEFAULT 0,
+    grant_date    DATE NOT NULL,
+    expire_date   DATE,
+    status        VARCHAR NOT NULL
 );
 """
 
