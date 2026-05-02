@@ -1,4 +1,4 @@
-"""8 步造数编排入口：串联所有 generator，输出到 DuckDB 文件.
+"""造数编排入口：串联所有 generator，输出到 DuckDB 文件.
 
 流程（顺序要求）：
   1. customers 维度
@@ -11,6 +11,9 @@
   8. loans + repayment 贷款生命周期（依赖 applies + scores + customers, hazard 规则）
   9. collections 催收（从 snapshot 抽 M1 入催事件）
   10. monitor 日报（独立，仅依赖 cfg）
+  11. 授信表（依赖 customers + loans 派生 used_amount）
+  12. 反欺诈识别（每笔 apply 都过）
+  13. 拒绝原因（依赖 fraud 输出 + applies 状态）
 
 RNG 消费顺序固定. 确定性：同一 seed + 同一 config 生成完全相同文件.
 """
@@ -33,8 +36,9 @@ from xs_abi.data.generators.fraud_detection import gen_fraud_detection
 from xs_abi.data.generators.loans import gen_loans
 from xs_abi.data.generators.monitor import gen_monitor
 from xs_abi.data.generators.products import gen_products
+from xs_abi.data.generators.reject_reason import gen_reject_reason
 from xs_abi.data.generators.scores import gen_scores
-from xs_abi.data.generators.static_dictionaries import get_fraud_types
+from xs_abi.data.generators.static_dictionaries import get_fraud_types, get_reject_reasons
 from xs_abi.data.generators.tags import gen_customer_tags
 from xs_abi.data.schema import create_schema
 from xs_abi.data.views import create_dwm_views, load_registry
@@ -101,6 +105,9 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         # 12: 反欺诈识别（每笔 apply 都过）
         fraud_detect = gen_fraud_detection(applies, rng)
 
+        # 13: 拒绝原因（依赖 fraud 输出 + applies 状态）
+        reject_reasons = gen_reject_reason(applies, fraud_detect, rng)
+
         # 写入 DuckDB（按 DDL 顺序）
         _insert(con, "dim_customer", customers)
         _insert(con, "dim_customer_tag", tags)
@@ -117,8 +124,10 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dwd_credit_grant", credit_grants)
         _insert(con, "dim_fraud_type", get_fraud_types())
         _insert(con, "dwd_fraud_detection", fraud_detect)
+        _insert(con, "dim_reject_reason", get_reject_reasons())
+        _insert(con, "dwd_reject_reason", reject_reasons)
 
-        # 13: dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
+        # dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
         registry = load_registry(Path("semantic/views/_registry.yml"))
         create_dwm_views(con, registry, Path("semantic/views"))
 

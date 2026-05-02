@@ -43,3 +43,13 @@ def test_fraud_score_avg_within_range(db):
     val = con.execute(sql).fetchone()[0]
     assert 0 <= float(val) <= 1
     con.close()
+
+
+def test_reject_reason_count(db):
+    intent = ParsedIntent(metrics=["reject_reason_count"], dimensions=["reason_code"], filters={})
+    sql = COMPOSERS["reject_reason_count"](intent)
+    assert "dwd_reject_reason" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 5  # at least 5 reasons
+    con.close()

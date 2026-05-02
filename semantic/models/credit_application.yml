@@ -105,6 +105,29 @@ datasources:
       - { name: category, type: string }
       - { name: severity, type: string }
 
+  - name: dwd_reject_reason
+    type: duckdb
+    entity: apply
+    description: "拒绝原因明细（Phase 4g）"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: reason_code, type: string }
+      - { name: sub_reason, type: string }
+      - { name: reject_date, type: date }
+
+  - name: dim_reject_reason
+    type: duckdb
+    entity: apply
+    description: "拒绝原因码字典（Phase 4g）"
+    grain: reason_code
+    fields:
+      - { name: reason_code, type: string }
+      - { name: reason_desc, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+      - { name: effective_date, type: date }
+
   - name: dwm_application
     type: duckdb
     entity: apply
@@ -223,6 +246,33 @@ dimensions:
     source: { datasource: dwd_fraud_detection, field: detection_date }
     type: time
     grains: [day, month, quarter]
+    default_grain: month
+
+  - name: reason_code
+    label: "拒绝原因"
+    synonyms: [拒绝原因, 拒绝码, reject reason]
+    source: { datasource: dwd_reject_reason, field: reason_code }
+    type: categorical
+    values:
+      - { value: RR_INCOME_LOW, label: 收入不足 }
+      - { value: RR_DTI_HIGH, label: 负债比过高 }
+      - { value: RR_AGE_OUT, label: 年龄不符 }
+      - { value: RR_SCORE_LOW, label: 信用分过低 }
+      - { value: RR_OVERDUE_HIST, label: 历史逾期 }
+      - { value: RR_FRAUD, label: 反欺诈拦截 }
+      - { value: RR_DEVICE_RISK, label: 设备风险 }
+      - { value: RR_BLACKLIST, label: 黑名单 }
+      - { value: RR_DUPLICATE, label: 重复申请 }
+      - { value: RR_DOC_FAIL, label: 材料审核失败 }
+      - { value: RR_TIMEOUT, label: 审批超时 }
+      - { value: RR_OTHER, label: 其他 }
+
+  - name: reject_date
+    label: "拒绝日期"
+    synonyms: [拒绝日期, 拒绝时间]
+    source: { datasource: dwd_reject_reason, field: reject_date }
+    type: time
+    grains: [day, week, month, quarter]
     default_grain: month
 
 metrics:
@@ -390,6 +440,22 @@ metrics:
     format: number
     precision: 4
     valid_dimensions: [fraud_type, is_flagged, detection_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: reject_reason_count
+    label: "拒绝原因量"
+    description: "按拒绝原因看拒绝量"
+    synonyms: [拒绝原因量, 拒绝量, 各原因拒绝量]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_reject_reason
+    format: number
+    precision: 0
+    valid_dimensions: [reason_code, reject_date]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com

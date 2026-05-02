@@ -37,6 +37,7 @@ from xs_abi.data.metrics.credit_utilization import compose as _credit_utilizatio
 from xs_abi.data.metrics.fraud_block_rate import compose as _fraud_block_rate
 from xs_abi.data.metrics.fraud_detection_count import compose as _fraud_detection_count
 from xs_abi.data.metrics.fraud_score_avg import compose as _fraud_score_avg
+from xs_abi.data.metrics.reject_reason_count import compose as _reject_reason_count
 
 COMPOSERS = {
     "avg_loan_amount": _avg_loan_amount,
@@ -74,6 +75,7 @@ COMPOSERS = {
     "fraud_block_rate": _fraud_block_rate,
     "fraud_detection_count": _fraud_detection_count,
     "fraud_score_avg": _fraud_score_avg,
+    "reject_reason_count": _reject_reason_count,
 }
 
 __all__ = ["COMPOSERS"]
