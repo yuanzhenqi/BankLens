@@ -38,7 +38,9 @@ from xs_abi.data.generators.monitor import gen_monitor
 from xs_abi.data.generators.products import gen_products
 from xs_abi.data.generators.reject_reason import gen_reject_reason
 from xs_abi.data.generators.scores import gen_scores
-from xs_abi.data.generators.static_dictionaries import get_fraud_types, get_reject_reasons
+from xs_abi.data.generators.static_dictionaries import (
+    get_credit_rules, get_fraud_types, get_reject_reasons,
+)
 from xs_abi.data.generators.tags import gen_customer_tags
 from xs_abi.data.schema import create_schema
 from xs_abi.data.views import create_dwm_views, load_registry
@@ -126,6 +128,7 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dwd_fraud_detection", fraud_detect)
         _insert(con, "dim_reject_reason", get_reject_reasons())
         _insert(con, "dwd_reject_reason", reject_reasons)
+        _insert(con, "dim_credit_rule", get_credit_rules())
 
         # dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
         registry = load_registry(Path("semantic/views/_registry.yml"))

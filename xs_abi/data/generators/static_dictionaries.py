@@ -38,3 +38,36 @@ def get_reject_reasons() -> pd.DataFrame:
     df = REJECT_REASONS.copy()
     df["effective_date"] = pd.to_datetime(df["effective_date"]).dt.date
     return df
+
+
+CREDIT_RULES = pd.DataFrame([
+    # 客户准入
+    {"rule_id":"CR_AGE_RANGE",      "rule_name":"年龄范围",        "rule_logic":"age >= 22 AND age <= 60",          "threshold":"[22, 60]",  "applies_to_product":"ALL",  "category":"客户准入", "severity":"HARD"},
+    {"rule_id":"CR_REGION_ALLOW",   "rule_name":"地区准入",        "rule_logic":"region IN allowed_regions",         "threshold":"5 个省",     "applies_to_product":"ALL",  "category":"客户准入", "severity":"HARD"},
+    {"rule_id":"CR_INCOME_FLOOR",   "rule_name":"收入下限",        "rule_logic":"income_level != 'low' OR product != 'AUTO'", "threshold":">=mid", "applies_to_product":"AUTO", "category":"客户准入", "severity":"HARD"},
+    # 信用风控
+    {"rule_id":"CR_SCORE_THRESHOLD","rule_name":"信用分门槛",      "rule_logic":"credit_score >= threshold[product]","threshold":"CC>=580 / CL>=600 / AUTO>=620","applies_to_product":"ALL","category":"信用风控","severity":"HARD"},
+    {"rule_id":"CR_OVERDUE_HIST",   "rule_name":"历史逾期记录",    "rule_logic":"no M2+ overdue in last 12 months",  "threshold":"<= 0 次",   "applies_to_product":"ALL",  "category":"信用风控", "severity":"HARD"},
+    {"rule_id":"CR_DTI_LIMIT",      "rule_name":"负债收入比",      "rule_logic":"DTI <= max[product]",               "threshold":"<= 0.5",   "applies_to_product":"ALL",  "category":"信用风控", "severity":"SOFT"},
+    {"rule_id":"CR_RATING_FILTER",  "rule_name":"客户评级筛选",    "rule_logic":"rating IN ('A','B','C')",           "threshold":"ABC",      "applies_to_product":"ALL",  "category":"信用风控", "severity":"SOFT"},
+    {"rule_id":"CR_QUERY_LIMIT",    "rule_name":"近期征信查询",    "rule_logic":"queries_30d <= max",                "threshold":"<= 5 次",   "applies_to_product":"ALL",  "category":"信用风控", "severity":"SOFT"},
+    # 额度规则
+    {"rule_id":"CR_LIMIT_FLOOR",    "rule_name":"最低授信额度",    "rule_logic":"computed_limit >= floor[product]",  "threshold":"CC>=5K",   "applies_to_product":"CC",   "category":"额度规则", "severity":"SOFT"},
+    {"rule_id":"CR_LIMIT_CEILING",  "rule_name":"最高授信额度",    "rule_logic":"computed_limit <= cap[product]",    "threshold":"AUTO<=500K","applies_to_product":"AUTO","category":"额度规则", "severity":"HARD"},
+    {"rule_id":"CR_PRODUCT_TENOR",  "rule_name":"产品期限",        "rule_logic":"requested_term IN allowed[product]","threshold":"product map","applies_to_product":"ALL", "category":"额度规则", "severity":"SOFT"},
+    {"rule_id":"CR_FRAUD_BLOCK",    "rule_name":"反欺诈拦截",      "rule_logic":"fraud_score < 0.2",                 "threshold":"< 0.2",     "applies_to_product":"ALL",  "category":"信用风控", "severity":"HARD"},
+])
+
+# 把 effective_date / version / owner 一次性补齐为通用值
+CREDIT_RULES["effective_date"] = "2024-01-01"
+CREDIT_RULES["version"] = "1.0"
+CREDIT_RULES["owner"] = "risk_modeling@bank.com"
+
+
+def get_credit_rules() -> pd.DataFrame:
+    df = CREDIT_RULES.copy()
+    df["effective_date"] = pd.to_datetime(df["effective_date"]).dt.date
+    # 列顺序与 DDL 保持一致（_insert 按位置对齐）
+    return df[["rule_id", "rule_name", "rule_logic", "threshold",
+               "applies_to_product", "category", "severity",
+               "owner", "version", "effective_date"]]

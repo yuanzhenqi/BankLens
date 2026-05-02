@@ -128,6 +128,23 @@ datasources:
       - { name: severity, type: string }
       - { name: effective_date, type: date }
 
+  - name: dim_credit_rule
+    type: duckdb
+    entity: apply
+    description: "授信规则字典（Phase 4g）"
+    grain: rule_id
+    fields:
+      - { name: rule_id, type: string }
+      - { name: rule_name, type: string }
+      - { name: rule_logic, type: string }
+      - { name: threshold, type: string }
+      - { name: applies_to_product, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+      - { name: owner, type: string }
+      - { name: version, type: string }
+      - { name: effective_date, type: date }
+
   - name: dwm_application
     type: duckdb
     entity: apply
@@ -274,6 +291,35 @@ dimensions:
     type: time
     grains: [day, week, month, quarter]
     default_grain: month
+
+  - name: rule_id
+    label: "规则 ID"
+    synonyms: [规则ID, 规则编号, rule id]
+    source: { datasource: dim_credit_rule, field: rule_id }
+    type: categorical
+    values:
+      - { value: CR_AGE_RANGE, label: 年龄范围 }
+      - { value: CR_REGION_ALLOW, label: 地区准入 }
+      - { value: CR_INCOME_FLOOR, label: 收入下限 }
+      - { value: CR_SCORE_THRESHOLD, label: 信用分门槛 }
+      - { value: CR_OVERDUE_HIST, label: 历史逾期记录 }
+      - { value: CR_DTI_LIMIT, label: 负债收入比 }
+      - { value: CR_RATING_FILTER, label: 客户评级筛选 }
+      - { value: CR_QUERY_LIMIT, label: 近期征信查询 }
+      - { value: CR_LIMIT_FLOOR, label: 最低授信额度 }
+      - { value: CR_LIMIT_CEILING, label: 最高授信额度 }
+      - { value: CR_PRODUCT_TENOR, label: 产品期限 }
+      - { value: CR_FRAUD_BLOCK, label: 反欺诈拦截 }
+
+  - name: rule_category
+    label: "规则类别"
+    synonyms: [规则类别, 规则分组]
+    source: { datasource: dim_credit_rule, field: category }
+    type: categorical
+    values:
+      - { value: 客户准入, label: 客户准入 }
+      - { value: 信用风控, label: 信用风控 }
+      - { value: 额度规则, label: 额度规则 }
 
 metrics:
   - name: reject_rate

@@ -1,4 +1,4 @@
-"""17 张表的 DuckDB DDL."""
+"""18 张表的 DuckDB DDL."""
 from __future__ import annotations
 
 import duckdb
@@ -21,6 +21,7 @@ ALL_TABLES: list[str] = [
     "dwd_fraud_detection",
     "dim_reject_reason",
     "dwd_reject_reason",
+    "dim_credit_rule",
 ]
 
 
@@ -192,6 +193,19 @@ CREATE TABLE IF NOT EXISTS dwd_reject_reason (
     reason_code   VARCHAR NOT NULL,
     sub_reason    VARCHAR,
     reject_date   DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_credit_rule (
+    rule_id            VARCHAR PRIMARY KEY,
+    rule_name          VARCHAR NOT NULL,
+    rule_logic         VARCHAR,
+    threshold          VARCHAR,
+    applies_to_product VARCHAR NOT NULL,
+    category           VARCHAR NOT NULL,
+    severity           VARCHAR NOT NULL,
+    owner              VARCHAR NOT NULL,
+    version            VARCHAR NOT NULL,
+    effective_date     DATE NOT NULL
 );
 """
 
