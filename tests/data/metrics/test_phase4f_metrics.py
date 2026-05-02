@@ -163,3 +163,28 @@ def test_fpd_rate_metrics_within_zero_one(db, metric, col):
         if r[-1] is not None:
             assert 0 <= float(r[-1]) <= 1, f"{metric} rate={r[-1]}"
     con.close()
+
+
+def test_current_overdue_count_supports_stage(db):
+    intent = ParsedIntent(metrics=["current_overdue_count"], dimensions=["overdue_stage_basic"], filters={})
+    sql = COMPOSERS["current_overdue_count"](intent)
+    assert "dwm_current_overdue" in sql
+    assert "is_currently_overdue" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    stages = {r[0] for r in rows}
+    assert stages <= {"M1", "M2", "M3", "M3+"}  # M0 被 is_currently_overdue 过滤
+    con.close()
+
+
+def test_overdue_balance(db):
+    intent = ParsedIntent(metrics=["overdue_balance"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["overdue_balance"](intent)
+    assert "SUM(overdue_balance)" in sql
+    assert "dwm_current_overdue" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    for r in rows:
+        if r[-1] is not None:
+            assert float(r[-1]) >= 0
+    con.close()

@@ -112,6 +112,28 @@ datasources:
       - { name: income_level, type: string }
       - { name: credit_score_bin, type: string }
 
+  - name: dwm_current_overdue
+    type: duckdb
+    entity: loan
+    description: "在逾宽表（Phase 4f）— 一行一笔贷款的最新快照，含 5/7 段 stage"
+    grain: loan
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: snapshot_date, type: date }
+      - { name: is_currently_overdue, type: boolean }
+      - { name: overdue_days, type: int }
+      - { name: overdue_balance, type: "decimal(18,2)" }
+      - { name: principal_balance, type: "decimal(18,2)" }
+      - { name: overdue_stage_basic, type: string }
+      - { name: overdue_stage_fine, type: string }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+
   - name: dwm_application
     type: duckdb
     entity: apply
@@ -220,6 +242,46 @@ dimensions:
     type: time
     grains: [month]
     default_grain: month
+
+  - name: overdue_stage_basic
+    label: "在逾阶段（5 段）"
+    synonyms: [在逾阶段, 逾期阶段, 5段阶段, basic stage]
+    source:
+      datasource: dwm_current_overdue
+      field: overdue_stage_basic
+    type: categorical
+    values:
+      - { value: M0, label: "M0 不逾期" }
+      - { value: M1, label: "M1 (1-30天)" }
+      - { value: M2, label: "M2 (31-60天)" }
+      - { value: M3, label: "M3 (61-90天)" }
+      - { value: "M3+", label: "M3+ (90天以上)" }
+
+  - name: overdue_stage_fine
+    label: "在逾阶段（7 段）"
+    synonyms: [在逾阶段细分, 逾期阶段细分, 7段阶段, fine stage]
+    source:
+      datasource: dwm_current_overdue
+      field: overdue_stage_fine
+    type: categorical
+    values:
+      - { value: M0, label: "M0 不逾期" }
+      - { value: M1, label: "M1 (1-30天)" }
+      - { value: M2, label: "M2 (31-60天)" }
+      - { value: M3, label: "M3 (61-90天)" }
+      - { value: M4, label: "M4 (91-120天)" }
+      - { value: M5, label: "M5 (121-150天)" }
+      - { value: "M6+", label: "M6+ (150天以上)" }
+
+  - name: snapshot_date
+    label: "快照日"
+    synonyms: [在逾快照日, snapshot]
+    source:
+      datasource: dwm_current_overdue
+      field: snapshot_date
+    type: time
+    grains: [day, month]
+    default_grain: day
 
 metrics:
   - name: overdue_rate_m3
@@ -498,6 +560,42 @@ metrics:
     valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
     valid_grains: [month, quarter]
     default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: current_overdue_count
+    label: "在逾笔数"
+    description: "当前在逾笔数（snapshot 当日 overdue_days > 0）"
+    synonyms: [在逾笔数, 当前逾期笔数, 逾期笔数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_current_overdue
+    format: number
+    precision: 0
+    default_filters:
+      - "is_currently_overdue = TRUE"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, overdue_stage_basic, overdue_stage_fine]
+    valid_grains: [day, month]
+    default_grain: day
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: overdue_balance
+    label: "在逾余额"
+    description: "当前在逾贷款的本金余额合计"
+    synonyms: [在逾余额, 逾期余额, 逾期本金]
+    type: simple
+    sql: "SUM(overdue_balance)"
+    datasource: dwm_current_overdue
+    format: currency
+    precision: 2
+    default_filters:
+      - "is_currently_overdue = TRUE"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, overdue_stage_basic, overdue_stage_fine]
+    valid_grains: [day, month]
+    default_grain: day
     owner: risk_modeling@bank.com
     certified: true
     version: "1.0"

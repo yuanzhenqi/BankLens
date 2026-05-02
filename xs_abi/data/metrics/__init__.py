@@ -29,6 +29,8 @@ from xs_abi.data.metrics.fpd_d30_count import compose as _fpd_d30_count
 from xs_abi.data.metrics.fpd_d1_rate import compose as _fpd_d1_rate
 from xs_abi.data.metrics.fpd_d7_rate import compose as _fpd_d7_rate
 from xs_abi.data.metrics.fpd_d30_rate import compose as _fpd_d30_rate
+from xs_abi.data.metrics.current_overdue_count import compose as _current_overdue_count
+from xs_abi.data.metrics.overdue_balance import compose as _overdue_balance
 
 COMPOSERS = {
     "avg_loan_amount": _avg_loan_amount,
@@ -58,6 +60,8 @@ COMPOSERS = {
     "fpd_d1_rate": _fpd_d1_rate,
     "fpd_d7_rate": _fpd_d7_rate,
     "fpd_d30_rate": _fpd_d30_rate,
+    "current_overdue_count": _current_overdue_count,
+    "overdue_balance": _overdue_balance,
 }
 
 __all__ = ["COMPOSERS"]
