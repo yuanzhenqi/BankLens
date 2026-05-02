@@ -59,7 +59,72 @@ def result_view(state: AppState) -> None:
     if getattr(result, "kpi_bundle", None) and len(result.kpi_bundle) > 1:
         from xs_abi.app.components.kpi_bundle_view import kpi_bundle_view
         kpi_bundle_view(result)
-        # 仍提供 SQL 折叠面板（显示主结果 SQL）
+        # 折叠面板：明细数据 + SQL（按第一列名分桶合并）
+        with ui.expansion("📋 查看明细数据", icon="table_chart").classes("w-full"):
+            from xs_abi.app.components.kpi_bundle_view import (
+                group_bundle_by_first_col, merge_group_rows,
+            )
+            groups = group_bundle_by_first_col(result.kpi_bundle)
+            for first_col, entries in groups.items():
+                if first_col == "__single_row__":
+                    # 单行 entries：每个独立小表（合并意义不大）
+                    for entry in entries:
+                        ui.label(entry.get("metric", "?")).style(
+                            f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
+                        )
+                        cols = entry.get("columns", [])
+                        rows = entry.get("rows", [])
+                        col_defs = [{"field": c, "headerName": c} for c in cols]
+                        row_dicts = [
+                            {c: r[i] for i, c in enumerate(cols) if i < len(r)}
+                            for r in rows
+                        ]
+                        ui.aggrid({
+                            "columnDefs": col_defs,
+                            "rowData": row_dicts,
+                            "domLayout": "normal",
+                        }).classes("w-full")
+                    continue
+                # 多行同 first_col 桶
+                if len(entries) >= 2:
+                    # 合并为单表
+                    metric_label = " + ".join(e.get("metric", "?") for e in entries)
+                    ui.label(f"按 {first_col} 合并: {metric_label}").style(
+                        f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
+                    )
+                    cols, row_dicts = merge_group_rows(entries)
+                    col_defs = [{"field": c, "headerName": c} for c in cols]
+                    ui.aggrid({
+                        "columnDefs": col_defs,
+                        "rowData": row_dicts,
+                        "domLayout": "normal",
+                    }).classes("w-full").style("height: 360px;")
+                else:
+                    # 桶里只 1 个 metric（如 vintage 单独）→ 显示原始所有列
+                    entry = entries[0]
+                    ui.label(entry.get("metric", "?")).style(
+                        f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
+                    )
+                    cols = entry.get("columns", [])
+                    rows = entry.get("rows", [])
+                    col_defs = [{"field": c, "headerName": c} for c in cols]
+                    row_dicts = [
+                        {c: r[i] for i, c in enumerate(cols) if i < len(r)}
+                        for r in rows
+                    ]
+                    ui.aggrid({
+                        "columnDefs": col_defs,
+                        "rowData": row_dicts,
+                        "domLayout": "normal",
+                    }).classes("w-full").style("height: 360px;")
+            # error metric 末尾标注
+            error_entries = [e for e in result.kpi_bundle if "error" in e]
+            for entry in error_entries:
+                ui.label(
+                    f"⚠ {entry.get('metric', '?')}: {entry['error']}"
+                ).style(
+                    f"color: {COLORS['warning']}; margin-top: 4px; font-size: 12px;"
+                )
         with ui.expansion("查看 SQL", icon="code").classes("w-full"):
             from xs_abi.app.components.result_sql import result_sql
             result_sql(result)

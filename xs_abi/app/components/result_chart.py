@@ -201,16 +201,28 @@ def _funnel_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
     }
 
 
+def _format_amount_compact(amt: float | None) -> str:
+    """放款金额紧凑格式：1.5M / 12.3K / 500."""
+    if amt is None:
+        return ""
+    if amt >= 1_000_000:
+        return f"¥{amt/1_000_000:.1f}M"
+    if amt >= 1000:
+        return f"¥{amt/1000:.1f}K"
+    return f"¥{amt:.0f}"
+
+
 def _heatmap_option(
     columns: list[str],
     rows: list[list],
     selected_segment: str = "all",
+    cohort_amounts: dict | None = None,
 ) -> dict:
     """Vintage heatmap — cohort × MOB → dpd_rate 颜色梯度.
 
     输入 6 列 [cohort, mob, segment, dpd_rate, cohort_amount, cohort_count].
     仅渲染 segment = selected_segment 的行（默认 'all'）.
-    Y 轴 cohort 倒序（最新在顶）.
+    Y 轴 cohort 倒序（最新在顶）；若传 cohort_amounts，Y 轴 label 含放款金额.
     """
     if not rows:
         return {"_skip": True}
@@ -221,22 +233,46 @@ def _heatmap_option(
     mobs = sorted({int(r[1]) for r in filtered})
     cohort_to_idx = {c: i for i, c in enumerate(cohorts)}
     mob_to_idx = {m: i for i, m in enumerate(mobs)}
-    data = [
-        [mob_to_idx[int(r[1])], cohort_to_idx[str(r[0])], r[3]]
-        for r in filtered
-    ]
+    # Y 轴 label：cohort 日期 + 放款金额（如有）
+    if cohort_amounts:
+        yaxis_labels = [
+            f"{c}  {_format_amount_compact(cohort_amounts.get(c))}"
+            if cohort_amounts.get(c) is not None else c
+            for c in cohorts
+        ]
+    else:
+        yaxis_labels = cohorts
+    # 数据点用 dict 形式，name 字段携带格式化后的百分比，label formatter 用 {b} 显示
+    data = []
+    for r in filtered:
+        rate = r[3]
+        if rate is None:
+            continue
+        data.append({
+            "value": [mob_to_idx[int(r[1])], cohort_to_idx[str(r[0])], rate],
+            "name": f"{rate*100:.2f}%",
+        })
     return {
-        "tooltip": {"position": "top"},
-        "grid": {"top": 50, "bottom": 60, "left": 80, "right": 30},
+        "tooltip": {
+            "position": "top",
+            "formatter": (
+                "MOB {@[0]} / Cohort {@[1]}<br/>"
+                "DPD rate: {b}"
+            ),
+        },
+        "grid": {"top": 50, "bottom": 80, "left": 100, "right": 30},
         "xAxis": {
             "type": "category",
             "data": [str(m) for m in mobs],
             "name": "MOB",
+            "splitArea": {"show": True},
         },
         "yAxis": {
             "type": "category",
-            "data": cohorts,
-            "name": "Cohort",
+            "data": yaxis_labels,
+            "name": "Cohort (放款金额)",
+            "splitArea": {"show": True},
+            "axisLabel": {"fontSize": 11},
         },
         "visualMap": {
             "min": 0, "max": 0.10,
@@ -249,7 +285,14 @@ def _heatmap_option(
         "series": [{
             "type": "heatmap",
             "data": data,
-            "label": {"show": True, "formatter": "{c}"},
+            "label": {
+                "show": True,
+                "formatter": "{b}",
+                "fontSize": 9,
+            },
+            "emphasis": {
+                "itemStyle": {"shadowBlur": 8, "shadowColor": "rgba(0,0,0,0.3)"},
+            },
         }],
     }
 

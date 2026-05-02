@@ -96,25 +96,22 @@ def vintage_view(result: Any) -> None:
 
 
 def _render_single(columns, rows, selected_segment, view_mode):
-    """单 segment 视图（含放款金额参考列）."""
+    """单 segment 视图（heatmap Y 轴 label 直接含放款金额，不再单列）."""
     if view_mode == "heatmap":
-        with ui.row().classes("w-full"):
-            with ui.column().classes("w-32 p-2 gap-1"):
-                ui.label("放款金额").style(
-                    f"font-size: 11px; color: {COLORS['text_dim']};"
-                )
-                seg_rows = [r for r in rows if str(r[2]) == selected_segment]
-                cohort_to_amount = {
-                    str(r[0]): r[4] for r in seg_rows if r[4] is not None
-                }
-                cohorts_sorted = sorted(cohort_to_amount, reverse=True)
-                for c in cohorts_sorted:
-                    ui.label(_format_amount(cohort_to_amount[c])).style(
-                        "font-size: 12px;"
-                    )
-            with ui.column().classes("flex-1"):
-                opt = _heatmap_option(columns, rows, selected_segment=selected_segment)
-                ui.echart(opt).classes("w-full").style("height: 400px;")
+        seg_rows = [r for r in rows if str(r[2]) == selected_segment]
+        # 计算 heatmap 高度：每 cohort 行 ~24px，最少 400px，最多 800px
+        n_cohorts = len({str(r[0]) for r in seg_rows})
+        height_px = max(400, min(800, 60 + n_cohorts * 28))
+        # 放款金额拼到 cohort label 里（{cohort}  ¥X.XM 格式），_heatmap_option 内部拼
+        cohort_to_amount = {
+            str(r[0]): r[4] for r in seg_rows if r[4] is not None
+        }
+        opt = _heatmap_option(
+            columns, rows,
+            selected_segment=selected_segment,
+            cohort_amounts=cohort_to_amount,
+        )
+        ui.echart(opt).classes("w-full").style(f"height: {height_px}px;")
     else:  # table
         seg_rows = [r for r in rows if str(r[2]) == selected_segment]
         col_defs = [

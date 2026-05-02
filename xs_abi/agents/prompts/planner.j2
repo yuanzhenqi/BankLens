@@ -8,8 +8,9 @@
 - 模型 KS (model_ks) - 同义: 模型表现, ks（按 model_name 维度区分模型版本，如 model_v2）
 - 催收回收率 (collection_recovery_rate) - 同义: 催回率
 - Vintage D1+/D7+/D30+ 率 (vintage_d1plus_rate / vintage_d7plus_rate / vintage_d30plus_rate)
-  - 同义: vintage 表现, 三角图, cohort 累计逾期, vintage 早期/中期表现
+  - 同义: vintage 表现, 三角图, cohort 累计逾期, vintage 矩阵
   - 客群拆 dimensions: channel / product_type / income_level / credit_score_bin
+  - **注意**：仅"vintage / 三角 / cohort"明确触发；"首逾/早期逾期"应优先匹配 overdue_rate_m1（M1+ 时序），不要误匹配 vintage
 
 可用维度: product_type / channel / region / stat_date / apply_date
 
@@ -52,12 +53,13 @@ dimensions 字段规则（重要）:
 - 识别主题（放款 / 客户 / 审批 / 模型 / 催收 / vintage / 资产质量）
 - 返 metrics 列表（多个，对应主题的常见 metric 集合），常见映射：
 
-  - "放款情况/概览" → metrics=[new_loan_amount, principal_balance, avg_loan_amount]
+  - "放款情况/概览" → metrics=[new_loan_amount, apply_count, approval_rate]（金额/申请数/通过率）
   - "客户情况/概览" → metrics=[customer_count, new_customer_count]
   - "审批情况/概览" → metrics=[apply_count, approval_rate, reject_rate]
   - "模型情况/概览" → metrics=[model_ks, model_psi, model_auc]
   - "催收情况/概览" → metrics=[collection_case_count, collection_recovery_rate]
   - "资产质量情况/概览" → metrics=[overdue_rate_m3, overdue_rate_m1, principal_balance]
+  - "首逾情况/早期逾期" → metrics=[overdue_rate_m1]（首期/早期逾期；非 vintage）
   - "vintage 情况/概览" → metrics=[vintage_d30plus_rate, vintage_d7plus_rate, vintage_d1plus_rate]
 
 注意：

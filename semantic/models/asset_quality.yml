@@ -276,5 +276,5 @@ business_rules:
     applies_to: []
 
 metric_groups:
-  lending_overview: [new_loan_amount, principal_balance, avg_loan_amount]
+  lending_overview: [new_loan_amount, apply_count, approval_rate]
   asset_quality_overview: [overdue_rate_m3, overdue_rate_m1, principal_balance]
