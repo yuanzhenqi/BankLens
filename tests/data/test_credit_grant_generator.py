@@ -30,3 +30,9 @@ def test_credit_grant_config_loads():
     assert cg.status_distribution["ACTIVE"] >= 0.9
     assert len(cg.score_multiplier) == 5  # 5 个 score_bin
     assert cg.base_limits  # income_level → product → base limit
+
+
+def test_credit_grant_base_limits_match_income_levels():
+    """跨配置一致性：base_limits 的 key 必须是 customer.income_levels 子集."""
+    cfg = load_config(Path("semantic/config/seed.yml"))
+    assert set(cfg.credit_grant.base_limits) <= set(cfg.customer.income_levels)

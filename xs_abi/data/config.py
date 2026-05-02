@@ -116,6 +116,15 @@ class SeedConfig(_Base):
             raise ValueError("date_end 必须晚于 date_start")
         return self
 
+    @model_validator(mode="after")
+    def _check_credit_grant_levels(self) -> "SeedConfig":
+        unknown = set(self.credit_grant.base_limits) - set(self.customer.income_levels)
+        if unknown:
+            raise ValueError(
+                f"credit_grant.base_limits 包含未知 income_level: {unknown}"
+            )
+        return self
+
 
 def load_config(path: Path) -> SeedConfig:
     """Parse YAML at path and return a validated SeedConfig."""

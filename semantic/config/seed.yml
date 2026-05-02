@@ -95,6 +95,6 @@ credit_grant:
     FROZEN: 0.01
   base_limits:
     high:    { CC: 50000, CL: 200000, AUTO: 500000 }
-    middle:  { CC: 30000, CL: 100000, AUTO: 300000 }
+    mid:     { CC: 30000, CL: 100000, AUTO: 300000 }
     low:     { CC: 10000, CL: 50000,  AUTO: 100000 }
   expire_days: 730
