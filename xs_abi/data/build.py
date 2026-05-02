@@ -35,6 +35,7 @@ from xs_abi.data.generators.products import gen_products
 from xs_abi.data.generators.scores import gen_scores
 from xs_abi.data.generators.tags import gen_customer_tags
 from xs_abi.data.schema import create_schema
+from xs_abi.data.views import create_dwm_views, load_registry
 
 
 _OVERDUE_M1_DAYS = 30  # 首次入催时 overdue_days 的值
@@ -109,6 +110,10 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dwd_collection_action", actions)
         _insert(con, "dws_model_monitor_daily", monitor)
         _insert(con, "dwd_credit_grant", credit_grants)
+
+        # 12: dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
+        registry = load_registry(Path("semantic/views/_registry.yml"))
+        create_dwm_views(con, registry, Path("semantic/views"))
 
     except Exception:
         con.close()
