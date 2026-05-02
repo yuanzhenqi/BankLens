@@ -88,6 +88,30 @@ datasources:
       - { name: credit_score_bin, type: string }
       - { name: is_first_loan, type: boolean }
 
+  - name: dwm_application
+    type: duckdb
+    entity: apply
+    description: "申请宽表（Phase 4f）— 一行一笔申请，含 customer/score/strategy 维度"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: apply_date, type: date }
+      - { name: apply_month, type: string }
+      - { name: apply_amount, type: "decimal(18,2)" }
+      - { name: apply_status, type: string }
+      - { name: strategy_decision, type: string }
+      - { name: latest_score, type: "decimal(8,4)" }
+      - { name: score_bin, type: string }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+      - { name: is_first_apply, type: boolean }
+
 dimensions:
   - name: product_type
     label: "产品类型"
@@ -163,6 +187,80 @@ dimensions:
     grains: [month]
     default_grain: month
 
+  - name: apply_month
+    label: "申请月份"
+    synonyms: [申请月]
+    source:
+      datasource: dwm_application
+      field: apply_month
+    type: time
+    grains: [month]
+    default_grain: month
+
+  - name: score_bin
+    label: "评分段"
+    synonyms: [分数段, 评分分段, score段]
+    source:
+      datasource: dwm_application
+      field: score_bin
+    type: categorical
+    values:
+      - { value: "0", label: "0 (低分)" }
+      - { value: "1", label: "1" }
+      - { value: "2", label: "2" }
+      - { value: "3", label: "3" }
+      - { value: "4", label: "4 (高分)" }
+
+  - name: income_level
+    label: "收入水平"
+    synonyms: [收入段, 收入级别, 收入分层]
+    source:
+      datasource: dwm_disbursement
+      field: income_level
+    type: categorical
+    values:
+      - { value: low, label: "低收入" }
+      - { value: mid, label: "中收入" }
+      - { value: high, label: "高收入" }
+
+  - name: age_bin
+    label: "年龄段"
+    synonyms: [年龄区间, 年龄分段]
+    source:
+      datasource: dwm_disbursement
+      field: age_bin
+    type: categorical
+    values:
+      - { value: "<25", label: "25岁以下" }
+      - { value: "25-35", label: "25-35岁" }
+      - { value: "35-45", label: "35-45岁" }
+      - { value: "45-55", label: "45-55岁" }
+      - { value: "55+", label: "55岁以上" }
+
+  - name: gender
+    label: "性别"
+    synonyms: [性别]
+    source:
+      datasource: dwm_disbursement
+      field: gender
+    type: categorical
+    values:
+      - { value: M, label: "男" }
+      - { value: F, label: "女" }
+      - { value: OTHER, label: "其他" }
+
+  - name: apply_status
+    label: "申请状态"
+    synonyms: [申请状态, 审批状态, 进件状态]
+    source:
+      datasource: dwm_application
+      field: apply_status
+    type: categorical
+    values:
+      - { value: APPROVED, label: "通过", aliases: [通过, 审批通过] }
+      - { value: REJECTED, label: "拒绝", aliases: [拒绝, 拒件] }
+      - { value: PENDING, label: "在途", aliases: [在途, 待审] }
+
 metrics:
   - name: overdue_rate_m3
     label: "M3+ 逾期率"
@@ -228,25 +326,62 @@ metrics:
     certified: true
     version: "1.0"
 
-  - name: approval_rate
-    label: "审批通过率"
-    description: "通过申请数 / 总申请数"
-    synonyms: [通过率, 审批通过率, 过件率]
+  - name: apply_count
+    label: "申请数"
+    description: "当期贷款申请笔数（DISTINCT apply_id）"
+    synonyms: [申请量, 进件数, 申请笔数, 申请件数]
+    type: simple
+    sql: "COUNT(DISTINCT apply_id)"
+    datasource: dwm_application
+    format: number
+    precision: 0
+    default_filters: []
+    valid_dimensions: [product_type, channel, apply_status, region, income_level, age_bin, score_bin, apply_month]
+    valid_grains: [day, month, quarter, year]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.1"
+
+  - name: reject_rate
+    label: "审批拒绝率"
+    description: "拒绝申请数 / 总已决申请数（排除在途 PENDING）"
+    synonyms: [拒绝率, 拒件率, 审批拒绝率]
     type: ratio
     numerator:
-      sql: "SUM(CASE WHEN apply_status = 'APPROVED' THEN 1 ELSE 0 END)"
-      datasource: dwd_loan_apply
+      sql: "SUM(CASE WHEN apply_status = 'REJECTED' THEN 1 ELSE 0 END)"
+      datasource: dwm_application
     denominator:
-      sql: "COUNT(*)"
-      datasource: dwd_loan_apply
+      sql: "SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END)"
+      datasource: dwm_application
     format: percent
     precision: 4
-    valid_dimensions: [product_type, channel, apply_date]
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, score_bin, apply_month]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
     certified: true
-    version: "1.0"
+    version: "1.1"
+
+  - name: approval_rate
+    label: "审批通过率"
+    description: "通过申请数 / 总申请数（排除在途 PENDING）"
+    synonyms: [通过率, 审批通过率, 过件率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN apply_status = 'APPROVED' THEN 1 ELSE 0 END)"
+      datasource: dwm_application
+    denominator:
+      sql: "SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END)"
+      datasource: dwm_application
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, score_bin, apply_month]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.1"
 
   - name: overdue_rate_m1
     label: "M1+ 逾期率"

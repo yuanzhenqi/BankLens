@@ -39,3 +39,33 @@ def test_avg_loan_amount_uses_dwm_disbursement(db):
     rows = con.execute(sql).fetchall()
     assert len(rows) >= 2  # 多产品类型
     con.close()
+
+
+def test_apply_count_uses_dwm_application_supports_region(db):
+    intent = ParsedIntent(metrics=["apply_count"], dimensions=["region"], filters={})
+    sql = COMPOSERS["apply_count"](intent)
+    assert "dwm_application" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    con.close()
+
+
+def test_approval_rate_uses_dwm_application(db):
+    intent = ParsedIntent(metrics=["approval_rate"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["approval_rate"](intent)
+    assert "dwm_application" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    con.close()
+
+
+def test_reject_rate_uses_dwm_application(db):
+    intent = ParsedIntent(metrics=["reject_rate"], dimensions=["channel"], filters={})
+    sql = COMPOSERS["reject_rate"](intent)
+    assert "dwm_application" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    con.close()
