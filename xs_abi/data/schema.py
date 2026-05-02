@@ -1,4 +1,4 @@
-"""12 张表的 DuckDB DDL."""
+"""13 张表的 DuckDB DDL."""
 from __future__ import annotations
 
 import duckdb
