@@ -133,3 +133,25 @@ def test_gen_credit_grant_is_deterministic():
     df1 = gen_credit_grant(customers, loans, cfg, np.random.default_rng(42))
     df2 = gen_credit_grant(customers, loans, cfg, np.random.default_rng(42))
     pd.testing.assert_frame_equal(df1, df2)
+
+
+def test_build_emits_credit_grant_rows(tmp_path):
+    """完整 build 后 dwd_credit_grant 应有数据."""
+    from pathlib import Path
+    import duckdb
+    from xs_abi.data.build import build
+
+    out = tmp_path / "test.duckdb"
+    build(Path("semantic/config/seed.yml"), out, seed=42)
+
+    con = duckdb.connect(str(out), read_only=True)
+    n = con.execute("SELECT COUNT(*) FROM dwd_credit_grant").fetchone()[0]
+    assert n > 5000, f"credit_grant 行数过少: {n}"
+
+    # 主键唯一
+    dup = con.execute(
+        "SELECT grant_id, COUNT(*) FROM dwd_credit_grant "
+        "GROUP BY grant_id HAVING COUNT(*) > 1"
+    ).fetchall()
+    assert dup == [], f"grant_id 重复: {dup[:3]}"
+    con.close()

@@ -25,6 +25,7 @@ import pandas as pd
 from xs_abi.data.config import load_config
 from xs_abi.data.generators.applies import gen_applies
 from xs_abi.data.generators.collections import gen_collections
+from xs_abi.data.generators.credit_grant import gen_credit_grant
 from xs_abi.data.generators.customers import gen_customers
 from xs_abi.data.generators.decisions import gen_decisions
 from xs_abi.data.generators.features import gen_features
@@ -91,6 +92,9 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         # 10: 模型监控（独立于 scores 数据，仅用 cfg 注入 KS 衰减）
         monitor = gen_monitor(scores, cfg, rng)
 
+        # 11: 授信表（依赖 customers + loans 派生 used_amount）
+        credit_grants = gen_credit_grant(customers, snapshot, cfg.credit_grant, rng)
+
         # 写入 DuckDB（按 DDL 顺序）
         _insert(con, "dim_customer", customers)
         _insert(con, "dim_customer_tag", tags)
@@ -104,6 +108,7 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dwd_collection_case", cases)
         _insert(con, "dwd_collection_action", actions)
         _insert(con, "dws_model_monitor_daily", monitor)
+        _insert(con, "dwd_credit_grant", credit_grants)
 
     except Exception:
         con.close()
