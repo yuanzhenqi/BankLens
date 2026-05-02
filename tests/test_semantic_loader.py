@@ -92,9 +92,9 @@ def test_load_real_asset_quality():
     for d in layer.domains:
         for m in d.metrics:
             assert m.owner and isinstance(m.certified, bool) and m.version, f"{m.name} 缺治理字段"
-    # 关键 default_filter 固化
-    assert layer.get_metric("new_loan_amount").default_filters == ["stat_date = disbursement_date"]
+    # Phase 4f M3: new_loan_amount migrated to dwm_disbursement — no default_filters needed
+    assert layer.get_metric("new_loan_amount").default_filters == []
     # region 维度声明存在（lint 前置检查）
     assert layer.get_dimension("region") is not None
-    # apply_date 在 approval_rate 的 valid_dimensions 里
-    assert "apply_date" in layer.get_metric("approval_rate").valid_dimensions
+    # Phase 4f M3: approval_rate 迁移到 dwm_application，时间维度用 apply_month
+    assert "apply_month" in layer.get_metric("approval_rate").valid_dimensions

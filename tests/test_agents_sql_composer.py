@@ -28,6 +28,7 @@ def test_compose_a_overdue_rate_with_filters():
 
 
 def test_compose_a_new_loan_amount_uses_month():
+    # Phase 4f M3: new_loan_amount migrated to dwm_disbursement, SUM(disbursement_amount)
     intent = ParsedIntent(
         metrics=["放款额"],
         time_range={"start": "2026-03-01", "end": "2026-03-31"},
@@ -37,7 +38,7 @@ def test_compose_a_new_loan_amount_uses_month():
                           matched_synonym="放款额", reason="")]
     sql, _ = compose_a(intent, linked)
     assert "BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'" in sql
-    assert "SUM(loan_amount)" in sql
+    assert "SUM(disbursement_amount)" in sql
 
 
 def test_compose_a_principal_balance_no_filters():
