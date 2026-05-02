@@ -1,0 +1,7 @@
+- name: dwm_disbursement
+  source: dwm_disbursement.sql
+  base_tables: [dws_loan_daily_snapshot, dim_customer, dim_product]
+  fields:
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: disbursement_amount, type: decimal }
