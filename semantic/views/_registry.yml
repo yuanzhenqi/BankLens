@@ -23,7 +23,7 @@
 
 - name: dwm_application
   source: dwm_application.sql
-  base_tables: [dwd_loan_apply, dwd_model_score, dwd_strategy_decision, dim_customer]
+  base_tables: [dwd_loan_apply, dwd_model_score, dwd_strategy_decision, dim_customer, dwd_fraud_detection, dwd_reject_reason, dim_reject_reason, dwd_customer_rating]
   fields:
     - { name: apply_id, type: string }
     - { name: cust_id, type: string }
@@ -42,6 +42,12 @@
     - { name: income_level, type: string }
     - { name: credit_score_bin, type: string }
     - { name: is_first_apply, type: boolean }
+    - { name: fraud_score, type: decimal }
+    - { name: is_fraud_flagged, type: boolean }
+    - { name: fraud_type, type: string }
+    - { name: reject_reason_code, type: string }
+    - { name: reject_reason_category, type: string }
+    - { name: rating_grade, type: string }
 
 - name: dwm_repayment
   source: dwm_repayment.sql
@@ -108,7 +114,7 @@
 
 - name: dwm_credit_line
   source: dwm_credit_line.sql
-  base_tables: [dwd_credit_grant, dim_customer]
+  base_tables: [dwd_credit_grant, dim_customer, dwd_customer_rating]
   fields:
     - { name: grant_id, type: string }
     - { name: cust_id, type: string }
@@ -126,3 +132,4 @@
     - { name: region, type: string }
     - { name: income_level, type: string }
     - { name: credit_score_bin, type: string }
+    - { name: rating_grade, type: string }

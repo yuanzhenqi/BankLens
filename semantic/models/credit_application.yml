@@ -816,3 +816,6 @@ business_rules:
 metric_groups:
   approval_overview: [apply_count, approval_rate, reject_rate]
   model_overview: [model_ks, model_psi, model_auc]
+  fraud_overview: [fraud_detection_count, fraud_block_rate, fraud_score_avg]
+  decision_overview: [approval_rate, reject_rate, fraud_block_rate]
+  rating_overview: [customer_rating_count, customer_rating_distribution]

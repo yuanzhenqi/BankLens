@@ -101,4 +101,36 @@ dimensions 字段规则（重要）:
 "信用卡客户" → product_type=CC（filter）
 "车贷客户" → product_type=AUTO（filter）
 
+## Phase 4g 新 metric 识别示例（决策/反欺诈/评级）
+
+反欺诈相关：
+"反欺诈识别量" / "反欺诈数量" → metrics=[fraud_detection_count]
+"反欺诈拦截率" / "拦截率" → metrics=[fraud_block_rate]
+"平均欺诈分" → metrics=[fraud_score_avg]
+"反欺诈概览" / "反欺诈情况" → metrics=[fraud_detection_count, fraud_block_rate, fraud_score_avg]
+
+拒绝原因相关：
+"按拒绝原因看拒绝量" / "拒绝原因分布" / "拒绝原因量" → metrics=[reject_reason_count], dimensions=[reason_code]
+"近 3 个月最大拒绝原因" → metrics=[reject_reason_count], dimensions=[reason_code]（按时间窗）
+"评级类拒绝量" → metrics=[reject_reason_count], filters={category: "评级类"}
+
+授信规则相关：
+"规则 X 命中量" / "{rule_id} 命中量" → metrics=[credit_rule_hit_count], filters={rule_id: X}
+"规则覆盖率" / "规则评估率" → metrics=[credit_rule_coverage_rate]
+
+客户评级相关：
+"各评级客户数" / "评级人数" → metrics=[customer_rating_count], dimensions=[rating_grade]
+"评级分布" / "客户评级占比" → metrics=[customer_rating_distribution], dimensions=[rating_grade]
+"A 级客户数" → metrics=[customer_rating_count], filters={grade: "A"}
+
+模型相关：
+"在线模型数" → metrics=[model_active_count]
+"各模型版本流量占比" / "模型分流" → metrics=[model_decision_share], dimensions=[model_name]
+"model_v3 KS" → metrics=[model_ks], filters={model_name: "model_v3"}
+"决策概览" → metric_group `decision_overview` → KPI bundle
+
+变量相关：
+"在线变量数" → metrics=[feature_count]
+"变量按数据源分类" → metrics=[feature_count], dimensions=[data_source]
+
 用户问题: {{ user_query }}

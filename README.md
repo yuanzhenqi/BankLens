@@ -1,14 +1,15 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-05-02）：** Phase 4f 完成（语义底表库：6 张 dwm 宽表 + 13 个新 metric + lint 三规则）。
+> **当前进度（2026-05-02）：** Phase 4g 完成（决策域全链路：反欺诈 + 拒绝原因 + 授信规则 + 客户评级 + 多模型 + 元数据字典）。
 >
 > Phase 1-4c ✓（语义层 / 前端 / LLM / Validator / 语义库扩充）
 > Phase 4d ✓ Vintage 矩阵
-> Phase 4e ✓ 演示打磨（图表触发完善 + /dictionary 数据字典 + KPI bundle 多 metric 概览）
-> **Phase 4f ✓ 语义底表库（6 dwm wide tables + 13 新 metric + lint 三规则）**
-> Phase 4g ⏳ Benchmark 30 题 + Golden SQL 库
+> Phase 4e ✓ 演示打磨
+> Phase 4f ✓ 语义底表库（6 dwm wide tables + 13 新 metric）
+> **Phase 4g ✓ 决策域全链路（9 表 + 11 metric + 多模型支持）**
+> Phase 4h ⏳ Benchmark 30 题 + Golden SQL 库
 
-**Phase 4f 概要**：引入 `dwm_disbursement / dwm_application / dwm_repayment / dwm_fpd / dwm_current_overdue / dwm_credit_line` 6 张 DuckDB View 作为宽表层；5 个 metric 迁移 datasource → 宽表 + `strategy_hit_rate` 升 A；新增 13 个 metric（首逾 D1/7/30 6 个 + 放款人数 2 个 + 在逾 2 个 + 授信 3 个）。语义层 6 域 19 metric → 6 域 32 metric；A 路径覆盖率 ~50% → ~95%；lint 增 3 条 dwm 规则；UI 端 KPI bundle 自动命中 fpd/credit/disbursement 三个 metric_group。
+**Phase 4g 概要**：补全风控决策域 — 加 dim_reject_reason + dwd_reject_reason + dwd_fraud_detection + dim_fraud_type + dim_credit_rule + dim_rating_grade + dwd_customer_rating + dim_drawdown_rule + dim_feature_variable + dim_model（9 张表）；新增 11 个 metric（fraud_block_rate / reject_reason_count / customer_rating_distribution / model_decision_share 等）；scores.py 改造支持多模型版本（model_v2 主力 90% + model_v3 灰度 10%）；2 张 dwm 宽表扩展（dwm_application +6 列、dwm_credit_line +1 列）。语义层 6 域 32 metric → 6 域 43 metric；测试 426 → ~470；verify 79 → ~85。
 
 ## 快速开始
 
