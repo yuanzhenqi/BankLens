@@ -88,6 +88,30 @@ datasources:
       - { name: credit_score_bin, type: string }
       - { name: is_first_loan, type: boolean }
 
+  - name: dwm_fpd
+    type: duckdb
+    entity: loan
+    description: "首逾宽表（Phase 4f）— 一行一笔贷款，含 D1/D7/D30 首逾日期"
+    grain: loan
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: disbursement_date, type: date }
+      - { name: disbursement_month, type: string }
+      - { name: first_fpd1_date, type: date }
+      - { name: first_fpd7_date, type: date }
+      - { name: first_fpd30_date, type: date }
+      - { name: mob_at_fpd1, type: int }
+      - { name: mob_at_fpd7, type: int }
+      - { name: mob_at_fpd30, type: int }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+
   - name: dwm_application
     type: duckdb
     entity: apply
@@ -358,6 +382,60 @@ metrics:
     default_filters:
       - "is_first_loan = TRUE"
     valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d1_count
+    label: "D1+ 首逾笔数"
+    description: "首次出现 overdue_days >= 1 的笔数（per loan 唯一）"
+    synonyms: [D1首逾笔数, D1首逾, 一日首逾笔数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_fpd
+    format: number
+    precision: 0
+    default_filters:
+      - "first_fpd1_date IS NOT NULL"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d7_count
+    label: "D7+ 首逾笔数"
+    description: "首次出现 overdue_days >= 7 的笔数（per loan 唯一）"
+    synonyms: [D7首逾笔数, 七日首逾]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_fpd
+    format: number
+    precision: 0
+    default_filters:
+      - "first_fpd7_date IS NOT NULL"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d30_count
+    label: "D30+ 首逾笔数"
+    description: "首次出现 overdue_days >= 30 的笔数（per loan 唯一）"
+    synonyms: [D30首逾笔数, 30日首逾, M1首逾]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_fpd
+    format: number
+    precision: 0
+    default_filters:
+      - "first_fpd30_date IS NOT NULL"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
     valid_grains: [month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com

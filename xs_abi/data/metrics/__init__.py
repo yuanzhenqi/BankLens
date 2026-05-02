@@ -23,6 +23,9 @@ from xs_abi.data.metrics.strategy_hit_rate import compose as _strategy_hit_rate
 from xs_abi.data.metrics.vintage_d1plus_rate import compose as _vintage_d1plus_rate
 from xs_abi.data.metrics.vintage_d30plus_rate import compose as _vintage_d30plus_rate
 from xs_abi.data.metrics.vintage_d7plus_rate import compose as _vintage_d7plus_rate
+from xs_abi.data.metrics.fpd_d1_count import compose as _fpd_d1_count
+from xs_abi.data.metrics.fpd_d7_count import compose as _fpd_d7_count
+from xs_abi.data.metrics.fpd_d30_count import compose as _fpd_d30_count
 
 COMPOSERS = {
     "avg_loan_amount": _avg_loan_amount,
@@ -46,6 +49,9 @@ COMPOSERS = {
     "vintage_d1plus_rate": _vintage_d1plus_rate,
     "vintage_d30plus_rate": _vintage_d30plus_rate,
     "vintage_d7plus_rate": _vintage_d7plus_rate,
+    "fpd_d1_count": _fpd_d1_count,
+    "fpd_d7_count": _fpd_d7_count,
+    "fpd_d30_count": _fpd_d30_count,
 }
 
 __all__ = ["COMPOSERS"]

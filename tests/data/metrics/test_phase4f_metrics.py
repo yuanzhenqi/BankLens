@@ -112,3 +112,35 @@ def test_first_disbursement_customer_count_filters_first_loan(db):
     for ch, n in first_rows.items():
         assert n <= total_rows[ch]
     con.close()
+
+
+@pytest.mark.parametrize("metric,col", [
+    ("fpd_d1_count", "first_fpd1_date"),
+    ("fpd_d7_count", "first_fpd7_date"),
+    ("fpd_d30_count", "first_fpd30_date"),
+])
+def test_fpd_count_metrics(db, metric, col):
+    intent = ParsedIntent(metrics=[metric], dimensions=["product_type"], filters={})
+    sql = COMPOSERS[metric](intent)
+    assert col in sql
+    assert "dwm_fpd" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    con.close()
+
+
+def test_fpd_count_subset_relationship_via_composers(db):
+    """各产品 D30+ ≤ D7+ ≤ D1+."""
+    con = duckdb.connect(str(db), read_only=True)
+    counts = {}
+    for metric in ("fpd_d1_count", "fpd_d7_count", "fpd_d30_count"):
+        sql = COMPOSERS[metric](ParsedIntent(metrics=[metric], dimensions=["product_type"], filters={}))
+        rows = con.execute(sql).fetchall()
+        counts[metric] = {r[0]: r[1] for r in rows}
+    for product in counts["fpd_d1_count"]:
+        n1 = counts["fpd_d1_count"].get(product, 0)
+        n7 = counts["fpd_d7_count"].get(product, 0)
+        n30 = counts["fpd_d30_count"].get(product, 0)
+        assert n30 <= n7 <= n1, f"{product} D30+={n30} D7+={n7} D1+={n1}"
+    con.close()

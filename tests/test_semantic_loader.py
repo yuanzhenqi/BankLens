@@ -85,6 +85,7 @@ def test_load_real_asset_quality():
         "collection_case_count",
         "vintage_d1plus_rate", "vintage_d7plus_rate", "vintage_d30plus_rate",
         "disbursement_customer_count", "first_disbursement_customer_count",
+        "fpd_d1_count", "fpd_d7_count", "fpd_d30_count",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]
