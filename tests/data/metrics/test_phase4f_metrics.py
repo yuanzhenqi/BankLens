@@ -188,3 +188,41 @@ def test_overdue_balance(db):
         if r[-1] is not None:
             assert float(r[-1]) >= 0
     con.close()
+
+
+def test_credit_grant_amount(db):
+    intent = ParsedIntent(metrics=["credit_grant_amount"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["credit_grant_amount"](intent)
+    assert "SUM(credit_limit)" in sql
+    assert "dwm_credit_line" in sql
+    assert "ACTIVE" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    for r in rows:
+        assert float(r[-1]) > 0
+    con.close()
+
+
+def test_credit_grant_count(db):
+    intent = ParsedIntent(metrics=["credit_grant_count"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["credit_grant_count"](intent)
+    assert "COUNT(*)" in sql
+    assert "dwm_credit_line" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    con.close()
+
+
+def test_credit_utilization_within_zero_one(db):
+    intent = ParsedIntent(metrics=["credit_utilization"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["credit_utilization"](intent)
+    assert "SUM(used_amount)" in sql
+    assert "SUM(credit_limit)" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    for r in rows:
+        if r[-1] is not None:
+            assert 0 <= float(r[-1]) <= 1
+    con.close()
