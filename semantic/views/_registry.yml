@@ -42,3 +42,24 @@
     - { name: income_level, type: string }
     - { name: credit_score_bin, type: string }
     - { name: is_first_apply, type: boolean }
+
+- name: dwm_repayment
+  source: dwm_repayment.sql
+  base_tables: [dwd_repayment_record, dwm_disbursement]
+  fields:
+    - { name: repay_id, type: string }
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: repay_date, type: date }
+    - { name: repay_amount, type: decimal }
+    - { name: repay_month, type: string }
+    - { name: disbursement_date, type: date }
+    - { name: disbursement_amount, type: decimal }
+    - { name: days_since_disbursement, type: int }
+    - { name: mob, type: int }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }

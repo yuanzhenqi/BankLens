@@ -57,3 +57,16 @@ def test_dwm_application_creatable_and_nonempty(tmp_path):
             "strategy_decision", "latest_score", "score_bin",
             "product_type", "channel", "is_first_apply"} <= cols
     con.close()
+
+
+def test_dwm_repayment_creatable_and_nonempty(tmp_path):
+    db = _seed_db(tmp_path)
+    con = duckdb.connect(str(db))
+    reg = load_registry(Path("semantic/views/_registry.yml"))
+    create_dwm_views(con, reg, Path("semantic/views"))
+    n = con.execute("SELECT COUNT(*) FROM dwm_repayment").fetchone()[0]
+    assert n > 50_000, f"dwm_repayment 行数过少: {n}"
+    cols = {r[0] for r in con.execute("DESCRIBE dwm_repayment").fetchall()}
+    assert {"loan_id", "cust_id", "repay_date", "repay_amount",
+            "disbursement_date", "mob", "product_type", "channel"} <= cols
+    con.close()
