@@ -329,6 +329,41 @@ metrics:
     business_rules:
       - "户均金额波动大；本 metric 仅返回均值"
 
+  - name: disbursement_customer_count
+    label: "放款客户数"
+    description: "当期放款的去重客户数"
+    synonyms: [放款人数, 放款客户, 放款用户数]
+    type: simple
+    sql: "COUNT(DISTINCT cust_id)"
+    datasource: dwm_disbursement
+    format: number
+    precision: 0
+    default_filters: []
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: first_disbursement_customer_count
+    label: "首次放款客户数"
+    description: "当期首次获得放款的客户数（is_first_loan）"
+    synonyms: [新放款客户, 首贷客户, 首次放款用户, 首贷用户数]
+    type: simple
+    sql: "COUNT(DISTINCT cust_id)"
+    datasource: dwm_disbursement
+    format: number
+    precision: 0
+    default_filters:
+      - "is_first_loan = TRUE"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
 joins: []
 
 business_rules:

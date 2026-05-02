@@ -84,3 +84,31 @@ def test_strategy_hit_rate_a_path_uses_dwm_application(db):
         if r[-1] is not None:
             assert 0 <= float(r[-1]) <= 1
     con.close()
+
+
+def test_disbursement_customer_count(db):
+    intent = ParsedIntent(metrics=["disbursement_customer_count"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["disbursement_customer_count"](intent)
+    assert "COUNT(DISTINCT cust_id)" in sql
+    assert "dwm_disbursement" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    con.close()
+
+
+def test_first_disbursement_customer_count_filters_first_loan(db):
+    intent = ParsedIntent(metrics=["first_disbursement_customer_count"], dimensions=["channel"], filters={})
+    sql = COMPOSERS["first_disbursement_customer_count"](intent)
+    assert "is_first_loan" in sql
+    assert "dwm_disbursement" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    sql_total = COMPOSERS["disbursement_customer_count"](
+        ParsedIntent(metrics=["disbursement_customer_count"], dimensions=["channel"], filters={})
+    )
+    total_rows = {r[0]: r[1] for r in con.execute(sql_total).fetchall()}
+    first_rows = {r[0]: r[1] for r in rows}
+    for ch, n in first_rows.items():
+        assert n <= total_rows[ch]
+    con.close()

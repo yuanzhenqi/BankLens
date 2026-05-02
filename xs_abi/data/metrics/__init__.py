@@ -7,6 +7,8 @@ from xs_abi.data.metrics.apply_count import compose as _apply_count
 from xs_abi.data.metrics.approval_rate import compose as _approval_rate
 from xs_abi.data.metrics.avg_loan_amount import compose as _avg_loan_amount
 from xs_abi.data.metrics.collection_case_count import compose as _collection_case_count
+from xs_abi.data.metrics.disbursement_customer_count import compose as _disbursement_customer_count
+from xs_abi.data.metrics.first_disbursement_customer_count import compose as _first_disbursement_customer_count
 from xs_abi.data.metrics.collection_recovery_rate import compose as _collection_recovery_rate
 from xs_abi.data.metrics.customer_count import compose as _customer_count
 from xs_abi.data.metrics.model_ks import compose as _model_ks
@@ -24,6 +26,8 @@ from xs_abi.data.metrics.vintage_d7plus_rate import compose as _vintage_d7plus_r
 
 COMPOSERS = {
     "avg_loan_amount": _avg_loan_amount,
+    "disbursement_customer_count": _disbursement_customer_count,
+    "first_disbursement_customer_count": _first_disbursement_customer_count,
     "overdue_rate_m1": _overdue_rate_m1,
     "overdue_rate_m3": _overdue_rate_m3,
     "principal_balance": _principal_balance,
