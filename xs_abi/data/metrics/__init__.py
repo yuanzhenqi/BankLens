@@ -34,6 +34,10 @@ from xs_abi.data.metrics.overdue_balance import compose as _overdue_balance
 from xs_abi.data.metrics.credit_grant_amount import compose as _credit_grant_amount
 from xs_abi.data.metrics.credit_grant_count import compose as _credit_grant_count
 from xs_abi.data.metrics.credit_utilization import compose as _credit_utilization
+from xs_abi.data.metrics.credit_rule_coverage_rate import compose as _credit_rule_coverage_rate
+from xs_abi.data.metrics.credit_rule_hit_count import compose as _credit_rule_hit_count
+from xs_abi.data.metrics.customer_rating_count import compose as _customer_rating_count
+from xs_abi.data.metrics.customer_rating_distribution import compose as _customer_rating_distribution
 from xs_abi.data.metrics.fraud_block_rate import compose as _fraud_block_rate
 from xs_abi.data.metrics.fraud_detection_count import compose as _fraud_detection_count
 from xs_abi.data.metrics.fraud_score_avg import compose as _fraud_score_avg
@@ -72,6 +76,10 @@ COMPOSERS = {
     "credit_grant_amount": _credit_grant_amount,
     "credit_grant_count": _credit_grant_count,
     "credit_utilization": _credit_utilization,
+    "credit_rule_coverage_rate": _credit_rule_coverage_rate,
+    "credit_rule_hit_count": _credit_rule_hit_count,
+    "customer_rating_count": _customer_rating_count,
+    "customer_rating_distribution": _customer_rating_distribution,
     "fraud_block_rate": _fraud_block_rate,
     "fraud_detection_count": _fraud_detection_count,
     "fraud_score_avg": _fraud_score_avg,

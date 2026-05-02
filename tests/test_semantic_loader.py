@@ -93,6 +93,9 @@ def test_load_real_asset_quality():
         "fraud_detection_count", "fraud_block_rate", "fraud_score_avg",
         # Phase 4g M1b: 拒绝原因
         "reject_reason_count",
+        # Phase 4g M2c: 授信链路 closure
+        "credit_rule_hit_count", "credit_rule_coverage_rate",
+        "customer_rating_count", "customer_rating_distribution",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]

@@ -363,6 +363,14 @@ dimensions:
       - { value: C, label: "C 次级" }
       - { value: D, label: "D 高风险" }
 
+  - name: rated_at
+    label: "评级日期"
+    synonyms: [评级日期, 客户评级日期]
+    source: { datasource: dwd_customer_rating, field: rated_at }
+    type: time
+    grains: [day, month, quarter]
+    default_grain: month
+
 metrics:
   - name: reject_rate
     label: "审批拒绝率"
@@ -544,6 +552,82 @@ metrics:
     format: number
     precision: 0
     valid_dimensions: [reason_code, reject_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: credit_rule_hit_count
+    label: "授信规则命中量"
+    description: "指定规则 ID 的命中决策笔数；不指定则为有规则的决策数"
+    synonyms: [规则命中量, 规则命中笔数, 单规则命中量]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_strategy_decision
+    format: number
+    precision: 0
+    valid_dimensions: [decision_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: credit_rule_coverage_rate
+    label: "规则覆盖率"
+    description: "走过规则评估的决策占比"
+    synonyms: [规则覆盖率, 规则评估率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN rule_hit IS NOT NULL AND rule_hit <> '' THEN 1 ELSE 0 END)"
+      datasource: dwd_strategy_decision
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwd_strategy_decision
+    format: percent
+    precision: 4
+    valid_dimensions: [decision_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: customer_rating_count
+    label: "评级客户数"
+    description: "当前生效评级下的客户数（按 grade × product 切片）"
+    synonyms: [评级客户数, 各评级客户数, 评级人数]
+    type: simple
+    sql: "COUNT(DISTINCT cust_id)"
+    datasource: dwd_customer_rating
+    format: number
+    precision: 0
+    default_filters:
+      - "expire_date IS NULL"
+    valid_dimensions: [rating_grade, product_type, rated_at]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: customer_rating_distribution
+    label: "客户评级占比"
+    description: "各评级在总评级客户中的比例"
+    synonyms: [评级占比, 客户评级分布, 评级分布]
+    type: ratio
+    numerator:
+      sql: "COUNT(*)"
+      datasource: dwd_customer_rating
+    denominator:
+      sql: "SUM(COUNT(*)) OVER ()"
+      datasource: dwd_customer_rating
+    format: percent
+    precision: 4
+    default_filters:
+      - "expire_date IS NULL"
+    valid_dimensions: [rating_grade, product_type]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
