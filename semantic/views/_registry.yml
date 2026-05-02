@@ -4,4 +4,19 @@
   fields:
     - { name: loan_id, type: string }
     - { name: cust_id, type: string }
+    - { name: disbursement_date, type: date }
     - { name: disbursement_amount, type: decimal }
+    - { name: disbursement_month, type: string }
+    - { name: disbursement_quarter, type: string }
+    - { name: loan_status, type: string }
+    - { name: term_months, type: int }
+    - { name: interest_rate, type: decimal }
+    - { name: product_type, type: string }
+    - { name: product_name, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+    - { name: credit_score_bin, type: string }
+    - { name: is_first_loan, type: boolean }

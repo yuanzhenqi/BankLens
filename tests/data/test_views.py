@@ -1,9 +1,11 @@
 """dwm view loader 单测."""
 from pathlib import Path
 
+import duckdb
 import pytest
 
-from xs_abi.data.views import load_registry, ViewMeta
+from xs_abi.data.build import build
+from xs_abi.data.views import create_dwm_views, load_registry, ViewMeta
 
 
 def test_load_registry_returns_list_of_view_meta():
@@ -21,3 +23,23 @@ def test_view_meta_fields():
     assert d.source == "dwm_disbursement.sql"
     assert "dws_loan_daily_snapshot" in d.base_tables
     assert {f.name for f in d.fields} >= {"loan_id", "cust_id", "disbursement_amount"}
+
+
+def _seed_db(tmp_path):
+    out = tmp_path / "t.duckdb"
+    build(Path("semantic/config/seed.yml"), out, seed=42)
+    return out
+
+
+def test_dwm_disbursement_creatable_and_nonempty(tmp_path):
+    db = _seed_db(tmp_path)
+    con = duckdb.connect(str(db))
+    reg = load_registry(Path("semantic/views/_registry.yml"))
+    create_dwm_views(con, [r for r in reg if r.name == "dwm_disbursement"],
+                    Path("semantic/views"))
+    n = con.execute("SELECT COUNT(*) FROM dwm_disbursement").fetchone()[0]
+    assert n > 1000, f"dwm_disbursement 行数过少: {n}"
+    cols = {r[0] for r in con.execute("DESCRIBE dwm_disbursement").fetchall()}
+    assert {"loan_id", "cust_id", "disbursement_amount", "product_type",
+            "channel", "region", "is_first_loan", "disbursement_month"} <= cols
+    con.close()
