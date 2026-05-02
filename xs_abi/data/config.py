@@ -85,6 +85,12 @@ class CreditGrantConfig(_Base):
 
     @model_validator(mode="after")
     def _check(self) -> "CreditGrantConfig":
+        expected_statuses = {"ACTIVE", "EXPIRED", "FROZEN"}
+        if set(self.status_distribution) != expected_statuses:
+            raise ValueError(
+                f"status_distribution keys 必须为 {expected_statuses}，"
+                f"实际为 {set(self.status_distribution)}"
+            )
         if abs(sum(self.status_distribution.values()) - 1.0) > 1e-6:
             raise ValueError("status_distribution 必须和为 1.0")
         for p, v in self.grant_probabilities.items():

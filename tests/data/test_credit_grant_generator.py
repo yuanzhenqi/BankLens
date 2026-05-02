@@ -58,7 +58,7 @@ def test_gen_credit_grant_shape_and_invariants():
     customers = pd.DataFrame({
         "cust_id": ["C001", "C002"],
         "income_level": ["high", "low"],
-        "credit_score_bin": [1, 5],
+        "credit_score_bin": [0, 4],
         "register_date": [pd.Timestamp("2024-01-01"), pd.Timestamp("2024-06-01")],
     })
     loans = pd.DataFrame({
@@ -99,7 +99,7 @@ def test_gen_credit_grant_used_only_normal_overdue():
     customers = pd.DataFrame({
         "cust_id": ["C001"],
         "income_level": ["mid"],
-        "credit_score_bin": [3],
+        "credit_score_bin": [2],
         "register_date": [pd.Timestamp("2024-01-01")],
     })
     loans = pd.DataFrame({
@@ -111,3 +111,25 @@ def test_gen_credit_grant_used_only_normal_overdue():
     rng = np.random.default_rng(0)
     df = gen_credit_grant(customers, loans, cfg, rng)
     assert df.iloc[0].used_amount == 8000.0  # NORMAL + OVERDUE
+
+
+def test_gen_credit_grant_is_deterministic():
+    """同 seed → 同 DataFrame（保护 RNG 消费顺序不被破坏）."""
+    cfg = CreditGrantConfig(
+        grant_probabilities={"CC": 0.5, "CL": 0.5, "AUTO": 0.5},
+        score_multiplier=[1.6, 1.2, 1.0, 0.8, 0.6],
+        status_distribution={"ACTIVE": 0.95, "EXPIRED": 0.04, "FROZEN": 0.01},
+        base_limits={"mid": {"CC": 30000, "CL": 100000, "AUTO": 300000}},
+        expire_days=730,
+    )
+    customers = pd.DataFrame({
+        "cust_id": [f"C{i:03d}" for i in range(20)],
+        "income_level": ["mid"] * 20,
+        "credit_score_bin": [2] * 20,
+        "register_date": [pd.Timestamp("2024-01-01")] * 20,
+    })
+    loans = pd.DataFrame(columns=["cust_id", "product_type", "loan_status", "principal_balance"])
+
+    df1 = gen_credit_grant(customers, loans, cfg, np.random.default_rng(42))
+    df2 = gen_credit_grant(customers, loans, cfg, np.random.default_rng(42))
+    pd.testing.assert_frame_equal(df1, df2)
