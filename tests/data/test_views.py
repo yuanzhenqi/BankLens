@@ -113,3 +113,23 @@ def test_dwm_current_overdue_creatable_with_dual_stage(tmp_path):
     ).fetchall()}
     assert fine <= {"M0", "M1", "M2", "M3", "M4", "M5", "M6+"}
     con.close()
+
+
+def test_dwm_credit_line_creatable_and_utilization(tmp_path):
+    db = _seed_db(tmp_path)
+    con = duckdb.connect(str(db))
+    reg = load_registry(Path("semantic/views/_registry.yml"))
+    create_dwm_views(con, reg, Path("semantic/views"))
+    n = con.execute("SELECT COUNT(*) FROM dwm_credit_line").fetchone()[0]
+    assert n > 5000, f"dwm_credit_line 行数过少: {n}"
+    cols = {r[0] for r in con.execute("DESCRIBE dwm_credit_line").fetchall()}
+    assert {"grant_id", "cust_id", "product_type", "credit_limit",
+            "used_amount", "available_amount", "utilization_rate",
+            "status", "grant_month"} <= cols
+    # utilization_rate ∈ [0, 1]
+    bad = con.execute(
+        "SELECT COUNT(*) FROM dwm_credit_line "
+        "WHERE utilization_rate < 0 OR utilization_rate > 1"
+    ).fetchone()[0]
+    assert bad == 0, f"utilization_rate 越界 {bad} 行"
+    con.close()
