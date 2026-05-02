@@ -37,9 +37,13 @@ def schema_lint(
     """校验语义层完整性与同义词唯一性."""
     from xs_abi.semantic.loader import load_directory
     from xs_abi.semantic.lint import lint
+    from xs_abi.data.views import load_registry
 
     layer = load_directory(path)
-    errors = lint(layer)
+    registry_path = Path("semantic/views/_registry.yml")
+    views_dir = Path("semantic/views")
+    registry = load_registry(registry_path) if registry_path.exists() else None
+    errors = lint(layer, registry=registry, views_dir=views_dir if registry is not None else None)
     if not errors:
         typer.secho(f"OK: {len(layer.domains)} 域，{len(layer.all_metric_names())} metric，无 lint 错误", fg=typer.colors.GREEN)
         raise typer.Exit(0)
