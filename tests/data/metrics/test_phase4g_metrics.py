@@ -126,3 +126,45 @@ def test_model_active_count(db):
     val = con.execute(sql).fetchone()[0]
     assert val == 3  # v2 + fraud + rating
     con.close()
+
+
+def test_scores_has_two_models(db):
+    """scores 现在应该有 model_v2 + model_v3 两个模型."""
+    con = duckdb.connect(str(db), read_only=True)
+    models = {r[0] for r in con.execute(
+        "SELECT DISTINCT model_name FROM dwd_model_score"
+    ).fetchall()}
+    assert {"model_v2", "model_v3"} <= models
+    # 流量比例：v2 主力 (~90%), v3 灰度 (~10%)
+    counts = dict(con.execute(
+        "SELECT model_name, COUNT(*) FROM dwd_model_score GROUP BY model_name"
+    ).fetchall())
+    total = sum(counts.values())
+    v2_share = counts.get("model_v2", 0) / total
+    v3_share = counts.get("model_v3", 0) / total
+    assert 0.85 <= v2_share <= 0.95, f"v2 share {v2_share:.3f}"
+    assert 0.05 <= v3_share <= 0.15, f"v3 share {v3_share:.3f}"
+    con.close()
+
+
+def test_monitor_has_v3_rows(db):
+    """model_v3 应该有 monitor 行."""
+    con = duckdb.connect(str(db), read_only=True)
+    n = con.execute(
+        "SELECT COUNT(*) FROM dws_model_monitor_daily WHERE model_name='model_v3'"
+    ).fetchone()[0]
+    assert n > 0, "model_v3 在 monitor 表中没有任何行"
+    con.close()
+
+
+def test_model_decision_share(db):
+    intent = ParsedIntent(metrics=["model_decision_share"], dimensions=["model_name"], filters={})
+    sql = COMPOSERS["model_decision_share"](intent)
+    assert "dwd_model_score" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    by_model = {r[0]: float(r[1]) for r in rows}
+    assert "model_v2" in by_model
+    assert "model_v3" in by_model
+    assert abs(sum(by_model.values()) - 1.0) < 0.01
+    con.close()

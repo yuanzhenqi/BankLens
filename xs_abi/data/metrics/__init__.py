@@ -44,6 +44,7 @@ from xs_abi.data.metrics.fraud_score_avg import compose as _fraud_score_avg
 from xs_abi.data.metrics.reject_reason_count import compose as _reject_reason_count
 from xs_abi.data.metrics.feature_count import compose as _feature_count
 from xs_abi.data.metrics.model_active_count import compose as _model_active_count
+from xs_abi.data.metrics.model_decision_share import compose as _model_decision_share
 
 COMPOSERS = {
     "avg_loan_amount": _avg_loan_amount,
@@ -88,6 +89,7 @@ COMPOSERS = {
     "reject_reason_count": _reject_reason_count,
     "feature_count": _feature_count,
     "model_active_count": _model_active_count,
+    "model_decision_share": _model_decision_share,
 }
 
 __all__ = ["COMPOSERS"]

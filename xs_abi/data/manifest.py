@@ -110,8 +110,19 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "expected_value": round(float(val), 4),
             "tolerance": 0.02,
         })
-    # 加 model_v1 / model_v3 各 1 个新切片
-    for model in ["model_v1", "model_v3"]:
+    # model_v3 现在真实有数据（Phase 4g scores.py 多模型支持），必须有切片
+    filters_v3 = {"stat_date": "2026-03-31", "model_name": "model_v3"}
+    sql = METRIC_SQL["model_ks"](filters_v3)
+    row = con.execute(sql).fetchone()
+    val = row[0] if row and row[0] is not None else 0.0
+    known_values.append({
+        "metric": "model_ks",
+        "filters": filters_v3,
+        "expected_value": round(float(val), 4),
+        "tolerance": 0.02,
+    })
+    # model_v1 稳定，继续 try/except（DEPRECATED 状态，monitor 仍有数据）
+    for model in ["model_v1"]:
         filters = {"stat_date": "2026-03-31", "model_name": model}
         try:
             sql = METRIC_SQL["model_ks"](filters)
@@ -120,7 +131,6 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
         except Exception:
             val = None
         if val is None:
-            # 造数侧可能没该模型数据，跳过
             continue
         known_values.append({
             "metric": "model_ks",

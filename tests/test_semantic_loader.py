@@ -98,6 +98,8 @@ def test_load_real_asset_quality():
         "customer_rating_count", "customer_rating_distribution",
         # Phase 4g M3: 元数据字典 metrics
         "feature_count", "model_active_count",
+        # Phase 4g M4: 多模型决策占比
+        "model_decision_share",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]

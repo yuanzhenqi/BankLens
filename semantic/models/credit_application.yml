@@ -260,6 +260,16 @@ dimensions:
       - { value: model_v2, label: 模型 v2 }
       - { value: model_v3, label: 模型 v3 }
 
+  - name: model_version
+    label: "模型版本"
+    synonyms: [模型版本, version]
+    source: { datasource: dwd_model_score, field: model_version }
+    type: categorical
+    values:
+      - { value: "1.0", label: "1.0" }
+      - { value: "2.0", label: "2.0 (主力)" }
+      - { value: "3.0", label: "3.0 (灰度)" }
+
   - name: score_bin
     label: "评分段"
     synonyms: [评分段, 分箱, 风险段]
@@ -757,6 +767,26 @@ metrics:
     valid_dimensions: [model_type, model_status]
     valid_grains: []
     default_grain: ""
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: model_decision_share
+    label: "模型决策占比"
+    description: "各模型版本的评分占总评分笔数比例（用于灰度流量监控）"
+    synonyms: [模型决策占比, 流量占比, 模型分流]
+    type: ratio
+    numerator:
+      sql: "COUNT(*)"
+      datasource: dwd_model_score
+    denominator:
+      sql: "SUM(COUNT(*)) OVER ()"
+      datasource: dwd_model_score
+    format: percent
+    precision: 4
+    valid_dimensions: [model_name, model_version]
+    valid_grains: [day, month, quarter]
+    default_grain: month
     owner: risk_modeling@bank.com
     certified: true
     version: "1.0"
