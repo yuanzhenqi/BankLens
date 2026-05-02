@@ -96,6 +96,8 @@ def test_load_real_asset_quality():
         # Phase 4g M2c: 授信链路 closure
         "credit_rule_hit_count", "credit_rule_coverage_rate",
         "customer_rating_count", "customer_rating_distribution",
+        # Phase 4g M3: 元数据字典 metrics
+        "feature_count", "model_active_count",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]

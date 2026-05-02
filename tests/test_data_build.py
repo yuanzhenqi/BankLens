@@ -82,10 +82,10 @@ def test_cli_data_build_command(tmp_path: Path):
     ])
     assert result.exit_code == 0, result.output
     assert out.exists()
-    # 确认产出的 DuckDB 有 20 张表 + 6 dwm views = 26 objects
+    # 确认产出的 DuckDB 有 23 张表 + 6 dwm views = 29 objects
     con = duckdb.connect(str(out), read_only=True)
     rows = con.execute(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='main'"
     ).fetchone()[0]
     con.close()
-    assert rows == 26
+    assert rows == 29

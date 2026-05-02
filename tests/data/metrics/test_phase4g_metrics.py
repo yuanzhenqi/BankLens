@@ -104,3 +104,25 @@ def test_customer_rating_distribution_sums_to_one(db):
     total = sum(float(r[-1]) for r in rows if r[-1] is not None)
     assert abs(total - 1.0) < 0.01  # 4 grade 占比和 ≈ 1
     con.close()
+
+
+def test_feature_count(db):
+    intent = ParsedIntent(metrics=["feature_count"], dimensions=["data_source"])
+    sql = COMPOSERS["feature_count"](intent)
+    assert "dim_feature_variable" in sql
+    assert "certified = TRUE" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    sources = {r[0] for r in rows}
+    assert sources >= {"申请表", "行内行为"}
+
+
+def test_model_active_count(db):
+    intent = ParsedIntent(metrics=["model_active_count"])
+    sql = COMPOSERS["model_active_count"](intent)
+    assert "dim_model" in sql
+    assert "status = 'ACTIVE'" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    val = con.execute(sql).fetchone()[0]
+    assert val == 3  # v2 + fraud + rating
+    con.close()

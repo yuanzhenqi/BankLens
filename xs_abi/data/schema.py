@@ -1,4 +1,4 @@
-"""20 张表的 DuckDB DDL."""
+"""23 张表的 DuckDB DDL."""
 from __future__ import annotations
 
 import duckdb
@@ -24,6 +24,9 @@ ALL_TABLES: list[str] = [
     "dim_credit_rule",
     "dim_rating_grade",
     "dwd_customer_rating",
+    "dim_drawdown_rule",
+    "dim_feature_variable",
+    "dim_model",
 ]
 
 
@@ -232,6 +235,44 @@ CREATE TABLE IF NOT EXISTS dwd_customer_rating (
     rated_at        DATE NOT NULL,
     effective_date  DATE NOT NULL,
     expire_date     DATE
+);
+
+CREATE TABLE IF NOT EXISTS dim_drawdown_rule (
+    rule_id            VARCHAR PRIMARY KEY,
+    rule_name          VARCHAR NOT NULL,
+    rule_logic         VARCHAR,
+    threshold_default  DECIMAL(18,2),
+    applies_to_product VARCHAR NOT NULL,
+    category           VARCHAR NOT NULL,
+    severity           VARCHAR NOT NULL,
+    owner              VARCHAR NOT NULL,
+    version            VARCHAR NOT NULL,
+    effective_date     DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_feature_variable (
+    feature_name    VARCHAR PRIMARY KEY,
+    feature_label   VARCHAR NOT NULL,
+    data_source     VARCHAR NOT NULL,
+    data_type       VARCHAR NOT NULL,
+    unit            VARCHAR,
+    owner           VARCHAR NOT NULL,
+    certified       BOOLEAN NOT NULL,
+    description     VARCHAR,
+    version         VARCHAR NOT NULL,
+    effective_date  DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_model (
+    model_name      VARCHAR NOT NULL,
+    model_version   VARCHAR NOT NULL,
+    model_type      VARCHAR NOT NULL,
+    deploy_date     DATE NOT NULL,
+    deprecate_date  DATE,
+    status          VARCHAR NOT NULL,
+    owner           VARCHAR NOT NULL,
+    description     VARCHAR,
+    PRIMARY KEY (model_name, model_version)
 );
 """
 

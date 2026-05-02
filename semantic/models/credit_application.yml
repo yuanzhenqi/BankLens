@@ -176,6 +176,55 @@ datasources:
       - { name: apr_discount, type: "decimal(6,4)" }
       - { name: description, type: string }
 
+  - name: dim_drawdown_rule
+    type: duckdb
+    entity: apply
+    description: "支用规则字典（Phase 4g）"
+    grain: rule_id
+    fields:
+      - { name: rule_id, type: string }
+      - { name: rule_name, type: string }
+      - { name: rule_logic, type: string }
+      - { name: threshold_default, type: "decimal(18,2)" }
+      - { name: applies_to_product, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+      - { name: owner, type: string }
+      - { name: version, type: string }
+      - { name: effective_date, type: date }
+
+  - name: dim_feature_variable
+    type: duckdb
+    entity: apply
+    description: "变量字典（Phase 4g）"
+    grain: feature_name
+    fields:
+      - { name: feature_name, type: string }
+      - { name: feature_label, type: string }
+      - { name: data_source, type: string }
+      - { name: data_type, type: string }
+      - { name: unit, type: string }
+      - { name: owner, type: string }
+      - { name: certified, type: boolean }
+      - { name: description, type: string }
+      - { name: version, type: string }
+      - { name: effective_date, type: date }
+
+  - name: dim_model
+    type: duckdb
+    entity: apply
+    description: "模型注册（Phase 4g）"
+    grain: model_name_version
+    fields:
+      - { name: model_name, type: string }
+      - { name: model_version, type: string }
+      - { name: model_type, type: string }
+      - { name: deploy_date, type: date }
+      - { name: deprecate_date, type: date }
+      - { name: status, type: string }
+      - { name: owner, type: string }
+      - { name: description, type: string }
+
   - name: dwm_application
     type: duckdb
     entity: apply
@@ -370,6 +419,48 @@ dimensions:
     type: time
     grains: [day, month, quarter]
     default_grain: month
+
+  - name: data_source
+    label: "变量数据源"
+    synonyms: [数据源, 变量来源]
+    source: { datasource: dim_feature_variable, field: data_source }
+    type: categorical
+    values:
+      - { value: 申请表, label: 申请表 }
+      - { value: 外部征信, label: 外部征信 }
+      - { value: 行内行为, label: 行内行为 }
+      - { value: 派生计算, label: 派生计算 }
+
+  - name: data_type
+    label: "变量类型"
+    synonyms: [变量类型]
+    source: { datasource: dim_feature_variable, field: data_type }
+    type: categorical
+    values:
+      - { value: 数值, label: 数值 }
+      - { value: 分类, label: 分类 }
+      - { value: 时间, label: 时间 }
+
+  - name: model_type
+    label: "模型类型"
+    synonyms: [模型类型]
+    source: { datasource: dim_model, field: model_type }
+    type: categorical
+    values:
+      - { value: credit_score, label: 信用评分 }
+      - { value: fraud_detection, label: 反欺诈 }
+      - { value: rating, label: 评级 }
+      - { value: approval, label: 审批 }
+
+  - name: model_status
+    label: "模型状态"
+    synonyms: [模型状态]
+    source: { datasource: dim_model, field: status }
+    type: categorical
+    values:
+      - { value: ACTIVE, label: 在线 }
+      - { value: DEPRECATED, label: 下线 }
+      - { value: STAGING, label: 灰度 }
 
 metrics:
   - name: reject_rate
@@ -630,6 +721,42 @@ metrics:
     valid_dimensions: [rating_grade, product_type]
     valid_grains: [day, month, quarter]
     default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: feature_count
+    label: "在线变量数"
+    description: "已认证的变量总数（certified=TRUE）"
+    synonyms: [变量数, 在线变量数, 变量总数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dim_feature_variable
+    format: number
+    precision: 0
+    default_filters:
+      - "certified = TRUE"
+    valid_dimensions: [data_source, data_type]
+    valid_grains: []
+    default_grain: ""
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: model_active_count
+    label: "在线模型数"
+    description: "状态为 ACTIVE 的模型版本数"
+    synonyms: [在线模型数, 在线模型数量, 活跃模型]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dim_model
+    format: number
+    precision: 0
+    default_filters:
+      - "status = 'ACTIVE'"
+    valid_dimensions: [model_type, model_status]
+    valid_grains: []
+    default_grain: ""
     owner: risk_modeling@bank.com
     certified: true
     version: "1.0"
