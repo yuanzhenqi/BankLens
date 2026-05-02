@@ -63,3 +63,25 @@
     - { name: gender, type: string }
     - { name: region, type: string }
     - { name: income_level, type: string }
+
+- name: dwm_fpd
+  source: dwm_fpd.sql
+  base_tables: [dws_loan_daily_snapshot, dwm_disbursement]
+  fields:
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: disbursement_date, type: date }
+    - { name: disbursement_month, type: string }
+    - { name: first_fpd1_date, type: date }
+    - { name: first_fpd7_date, type: date }
+    - { name: first_fpd30_date, type: date }
+    - { name: mob_at_fpd1, type: int }
+    - { name: mob_at_fpd7, type: int }
+    - { name: mob_at_fpd30, type: int }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+    - { name: credit_score_bin, type: string }

@@ -70,3 +70,23 @@ def test_dwm_repayment_creatable_and_nonempty(tmp_path):
     assert {"loan_id", "cust_id", "repay_date", "repay_amount",
             "disbursement_date", "mob", "product_type", "channel"} <= cols
     con.close()
+
+
+def test_dwm_fpd_creatable_with_three_thresholds(tmp_path):
+    db = _seed_db(tmp_path)
+    con = duckdb.connect(str(db))
+    reg = load_registry(Path("semantic/views/_registry.yml"))
+    create_dwm_views(con, reg, Path("semantic/views"))
+    n = con.execute("SELECT COUNT(*) FROM dwm_fpd").fetchone()[0]
+    assert n > 1000, f"dwm_fpd 行数过少: {n}"
+    cols = {r[0] for r in con.execute("DESCRIBE dwm_fpd").fetchall()}
+    assert {"loan_id", "cust_id", "first_fpd1_date",
+            "first_fpd7_date", "first_fpd30_date",
+            "mob_at_fpd1", "mob_at_fpd7", "mob_at_fpd30",
+            "product_type", "channel"} <= cols
+    # 子集关系：D30+ ≤ D7+ ≤ D1+
+    n1 = con.execute("SELECT COUNT(*) FROM dwm_fpd WHERE first_fpd1_date IS NOT NULL").fetchone()[0]
+    n7 = con.execute("SELECT COUNT(*) FROM dwm_fpd WHERE first_fpd7_date IS NOT NULL").fetchone()[0]
+    n30 = con.execute("SELECT COUNT(*) FROM dwm_fpd WHERE first_fpd30_date IS NOT NULL").fetchone()[0]
+    assert n30 <= n7 <= n1, f"D30+={n30} D7+={n7} D1+={n1}"
+    con.close()
