@@ -90,3 +90,26 @@ def test_dwm_fpd_creatable_with_three_thresholds(tmp_path):
     n30 = con.execute("SELECT COUNT(*) FROM dwm_fpd WHERE first_fpd30_date IS NOT NULL").fetchone()[0]
     assert n30 <= n7 <= n1, f"D30+={n30} D7+={n7} D1+={n1}"
     con.close()
+
+
+def test_dwm_current_overdue_creatable_with_dual_stage(tmp_path):
+    db = _seed_db(tmp_path)
+    con = duckdb.connect(str(db))
+    reg = load_registry(Path("semantic/views/_registry.yml"))
+    create_dwm_views(con, reg, Path("semantic/views"))
+    n = con.execute("SELECT COUNT(*) FROM dwm_current_overdue").fetchone()[0]
+    assert n > 1000, f"dwm_current_overdue 行数过少: {n}"
+    cols = {r[0] for r in con.execute("DESCRIBE dwm_current_overdue").fetchall()}
+    assert {"loan_id", "cust_id", "is_currently_overdue", "overdue_days",
+            "overdue_balance", "overdue_stage_basic", "overdue_stage_fine"} <= cols
+    # basic stage 取值 5 段
+    basic = {r[0] for r in con.execute(
+        "SELECT DISTINCT overdue_stage_basic FROM dwm_current_overdue"
+    ).fetchall()}
+    assert basic <= {"M0", "M1", "M2", "M3", "M3+"}
+    # fine stage 取值 7 段
+    fine = {r[0] for r in con.execute(
+        "SELECT DISTINCT overdue_stage_fine FROM dwm_current_overdue"
+    ).fetchall()}
+    assert fine <= {"M0", "M1", "M2", "M3", "M4", "M5", "M6+"}
+    con.close()

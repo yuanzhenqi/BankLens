@@ -85,3 +85,23 @@
     - { name: region, type: string }
     - { name: income_level, type: string }
     - { name: credit_score_bin, type: string }
+
+- name: dwm_current_overdue
+  source: dwm_current_overdue.sql
+  base_tables: [dws_loan_daily_snapshot, dwm_disbursement]
+  fields:
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: snapshot_date, type: date }
+    - { name: is_currently_overdue, type: boolean }
+    - { name: overdue_days, type: int }
+    - { name: overdue_balance, type: decimal }
+    - { name: principal_balance, type: decimal }
+    - { name: overdue_stage_basic, type: string }
+    - { name: overdue_stage_fine, type: string }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
