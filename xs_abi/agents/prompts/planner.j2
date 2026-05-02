@@ -66,4 +66,39 @@ dimensions 字段规则（重要）:
 - 单 metric 问句保持原行为（不强制扩展），仅"情况/概览/概况/看一下"明确触发多 metric
 - 主题级返回多 metric 时，dimensions 一般为空（让前端 KPI grid 渲染）
 
+## Phase 4f 新 metric 识别示例
+
+放款相关：
+"放款情况" / "放款概览" → metrics=[new_loan_amount, disbursement_customer_count, avg_loan_amount]
+"放款金额" → metrics=[new_loan_amount]
+"户均放款金额" / "平均放款" → metrics=[avg_loan_amount]
+"放款客户数" / "放款人数" → metrics=[disbursement_customer_count]
+"首贷客户数" / "首次放款客户数" / "新放款客户数" → metrics=[first_disbursement_customer_count]
+
+首逾相关：
+"首逾情况" / "首逾概览" → metrics=[fpd_d1_rate, fpd_d7_rate, fpd_d30_rate]
+"D1 首逾率" / "D1+ 首逾率" / "首日首逾率" → metrics=[fpd_d1_rate]
+"D7 首逾率" / "D7+ 首逾率" / "七日首逾率" → metrics=[fpd_d7_rate]
+"D30 首逾率" / "D30+ 首逾率" / "30日首逾率" / "M1 首逾率" → metrics=[fpd_d30_rate]
+"D1 首逾笔数" → metrics=[fpd_d1_count]
+"D7 首逾笔数" → metrics=[fpd_d7_count]
+"D30 首逾笔数" → metrics=[fpd_d30_count]
+
+在逾相关：
+"在逾分布" / "在逾分布按 stage" → metrics=[current_overdue_count], dimensions=[overdue_stage_basic]
+"在逾分布 fine" / "在逾分布 7 段" / "在逾细分" → metrics=[current_overdue_count], dimensions=[overdue_stage_fine]
+"在逾笔数" / "当前逾期笔数" → metrics=[current_overdue_count]
+"在逾余额" / "逾期余额" / "逾期本金" → metrics=[overdue_balance]
+
+授信相关：
+"授信概览" / "授信情况" → metrics=[credit_grant_amount, credit_grant_count, credit_utilization]
+"授信总额" / "授信额度" / "信用额度" → metrics=[credit_grant_amount]
+"授信笔数" / "授信户数" → metrics=[credit_grant_count]
+"授信使用率" / "额度使用率" / "信用利用率" / "utilization" → metrics=[credit_utilization]
+
+客群消费贷：
+"消费贷客户" → product_type=CL（filter）
+"信用卡客户" → product_type=CC（filter）
+"车贷客户" → product_type=AUTO（filter）
+
 用户问题: {{ user_query }}
