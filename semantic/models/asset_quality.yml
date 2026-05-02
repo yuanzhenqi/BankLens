@@ -281,18 +281,17 @@ metrics:
     description: "当期放款户均金额（按 loan_id 计）"
     synonyms: [户均放款, 平均放款, 平均借款, 户均贷款金额]
     type: simple
-    sql: "AVG(loan_amount)"
-    datasource: dws_loan_daily_snapshot
+    sql: "AVG(disbursement_amount)"
+    datasource: dwm_disbursement
     format: currency
     precision: 2
-    default_filters:
-      - "stat_date = disbursement_date"
-    valid_dimensions: [product_type, channel, region, stat_date]
+    default_filters: []
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
-    certified: false
-    version: "1.0"
+    certified: true
+    version: "1.1"
     business_rules:
       - "户均金额波动大；本 metric 仅返回均值"
 

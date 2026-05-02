@@ -28,3 +28,14 @@ def test_new_loan_amount_uses_dwm_disbursement_and_supports_channel(db):
     rows = con.execute(sql).fetchall()
     assert len(rows) >= 2  # at least multiple channels
     con.close()
+
+
+def test_avg_loan_amount_uses_dwm_disbursement(db):
+    intent = ParsedIntent(metrics=["avg_loan_amount"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["avg_loan_amount"](intent)
+    assert "AVG(disbursement_amount)" in sql
+    assert "dwm_disbursement" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2  # 多产品类型
+    con.close()
