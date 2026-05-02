@@ -707,3 +707,15 @@ business_rules:
 metric_groups:
   lending_overview: [new_loan_amount, approval_rate]
   asset_quality_overview: [overdue_rate_m3, overdue_rate_m1, principal_balance]
+  fpd_overview:
+    - fpd_d1_rate
+    - fpd_d7_rate
+    - fpd_d30_rate
+  credit_overview:
+    - credit_grant_amount
+    - credit_grant_count
+    - credit_utilization
+  disbursement_overview:
+    - new_loan_amount
+    - disbursement_customer_count
+    - avg_loan_amount
