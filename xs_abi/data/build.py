@@ -29,6 +29,7 @@ from xs_abi.data.config import load_config
 from xs_abi.data.generators.applies import gen_applies
 from xs_abi.data.generators.collections import gen_collections
 from xs_abi.data.generators.credit_grant import gen_credit_grant
+from xs_abi.data.generators.customer_rating import gen_customer_rating
 from xs_abi.data.generators.customers import gen_customers
 from xs_abi.data.generators.decisions import gen_decisions
 from xs_abi.data.generators.features import gen_features
@@ -39,7 +40,7 @@ from xs_abi.data.generators.products import gen_products
 from xs_abi.data.generators.reject_reason import gen_reject_reason
 from xs_abi.data.generators.scores import gen_scores
 from xs_abi.data.generators.static_dictionaries import (
-    get_credit_rules, get_fraud_types, get_reject_reasons,
+    get_credit_rules, get_fraud_types, get_rating_grades, get_reject_reasons,
 )
 from xs_abi.data.generators.tags import gen_customer_tags
 from xs_abi.data.schema import create_schema
@@ -110,6 +111,9 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         # 13: 拒绝原因（依赖 fraud 输出 + applies 状态）
         reject_reasons = gen_reject_reason(applies, fraud_detect, rng)
 
+        # 14: 客户评级（依赖 applies + scores + snapshot 取首贷）
+        customer_ratings = gen_customer_rating(applies, scores, snapshot, rng)
+
         # 写入 DuckDB（按 DDL 顺序）
         _insert(con, "dim_customer", customers)
         _insert(con, "dim_customer_tag", tags)
@@ -129,6 +133,8 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dim_reject_reason", get_reject_reasons())
         _insert(con, "dwd_reject_reason", reject_reasons)
         _insert(con, "dim_credit_rule", get_credit_rules())
+        _insert(con, "dim_rating_grade", get_rating_grades())
+        _insert(con, "dwd_customer_rating", customer_ratings)
 
         # dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
         registry = load_registry(Path("semantic/views/_registry.yml"))

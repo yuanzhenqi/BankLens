@@ -71,3 +71,26 @@ def get_credit_rules() -> pd.DataFrame:
     return df[["rule_id", "rule_name", "rule_logic", "threshold",
                "applies_to_product", "category", "severity",
                "owner", "version", "effective_date"]]
+
+
+RATING_GRADES = pd.DataFrame([
+    # CC（信用卡分期）：分布稍宽
+    {"product_type":"CC",  "grade":"A","score_min":750,"score_max":850,"limit_multiplier":1.50,"apr_discount":-0.0200,"description":"优质客群"},
+    {"product_type":"CC",  "grade":"B","score_min":650,"score_max":749,"limit_multiplier":1.00,"apr_discount": 0.0000,"description":"标准客群"},
+    {"product_type":"CC",  "grade":"C","score_min":550,"score_max":649,"limit_multiplier":0.70,"apr_discount": 0.0100,"description":"次级客群"},
+    {"product_type":"CC",  "grade":"D","score_min":300,"score_max":549,"limit_multiplier":0.40,"apr_discount": 0.0300,"description":"高风险客群"},
+    # CL（消费贷）：阈值稍高
+    {"product_type":"CL",  "grade":"A","score_min":760,"score_max":850,"limit_multiplier":1.50,"apr_discount":-0.0200,"description":"优质客群"},
+    {"product_type":"CL",  "grade":"B","score_min":680,"score_max":759,"limit_multiplier":1.00,"apr_discount": 0.0000,"description":"标准客群"},
+    {"product_type":"CL",  "grade":"C","score_min":600,"score_max":679,"limit_multiplier":0.70,"apr_discount": 0.0100,"description":"次级客群"},
+    {"product_type":"CL",  "grade":"D","score_min":300,"score_max":599,"limit_multiplier":0.40,"apr_discount": 0.0300,"description":"高风险客群"},
+    # AUTO（车贷）：最严格
+    {"product_type":"AUTO","grade":"A","score_min":770,"score_max":850,"limit_multiplier":1.50,"apr_discount":-0.0200,"description":"优质客群"},
+    {"product_type":"AUTO","grade":"B","score_min":700,"score_max":769,"limit_multiplier":1.00,"apr_discount": 0.0000,"description":"标准客群"},
+    {"product_type":"AUTO","grade":"C","score_min":620,"score_max":699,"limit_multiplier":0.70,"apr_discount": 0.0100,"description":"次级客群"},
+    {"product_type":"AUTO","grade":"D","score_min":300,"score_max":619,"limit_multiplier":0.40,"apr_discount": 0.0300,"description":"高风险客群"},
+])
+
+
+def get_rating_grades() -> pd.DataFrame:
+    return RATING_GRADES.copy()

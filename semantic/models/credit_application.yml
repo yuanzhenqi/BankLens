@@ -145,6 +145,37 @@ datasources:
       - { name: version, type: string }
       - { name: effective_date, type: date }
 
+  - name: dwd_customer_rating
+    type: duckdb
+    entity: apply
+    description: "客户评级事实表（Phase 4g）— 一行一次评级"
+    grain: cust_id_product
+    fields:
+      - { name: rating_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: product_type, type: string }
+      - { name: grade, type: string }
+      - { name: score, type: int }
+      - { name: model_name, type: string }
+      - { name: model_version, type: string }
+      - { name: rated_at, type: date }
+      - { name: effective_date, type: date }
+      - { name: expire_date, type: date }
+
+  - name: dim_rating_grade
+    type: duckdb
+    entity: apply
+    description: "客户评级字典（Phase 4g）— per product × grade 配置"
+    grain: product_grade
+    fields:
+      - { name: product_type, type: string }
+      - { name: grade, type: string }
+      - { name: score_min, type: int }
+      - { name: score_max, type: int }
+      - { name: limit_multiplier, type: "decimal(4,2)" }
+      - { name: apr_discount, type: "decimal(6,4)" }
+      - { name: description, type: string }
+
   - name: dwm_application
     type: duckdb
     entity: apply
@@ -320,6 +351,17 @@ dimensions:
       - { value: 客户准入, label: 客户准入 }
       - { value: 信用风控, label: 信用风控 }
       - { value: 额度规则, label: 额度规则 }
+
+  - name: rating_grade
+    label: "客户评级"
+    synonyms: [客户评级, 评级, ABCD评级, grade]
+    source: { datasource: dwd_customer_rating, field: grade }
+    type: categorical
+    values:
+      - { value: A, label: "A 优质" }
+      - { value: B, label: "B 标准" }
+      - { value: C, label: "C 次级" }
+      - { value: D, label: "D 高风险" }
 
 metrics:
   - name: reject_rate
