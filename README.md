@@ -1,12 +1,14 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-05-01）：** Phase 4e 完成（演示打磨：bignumber 规则 + 数据字典页 + KPI bundle 多 metric 概览）。
+> **当前进度（2026-05-02）：** Phase 4f 完成（语义底表库：6 张 dwm 宽表 + 13 个新 metric + lint 三规则）。
 >
 > Phase 1-4c ✓（语义层 / 前端 / LLM / Validator / 语义库扩充）
 > Phase 4d ✓ Vintage 矩阵
-> **Phase 4e ✓ 演示打磨（图表触发完善 + /dictionary 数据字典 + KPI bundle 多 metric 概览）**
-> Phase 4f ⏳ vintage 扩展（charged_off / region / age_bin 客群）+ Critic agent
+> Phase 4e ✓ 演示打磨（图表触发完善 + /dictionary 数据字典 + KPI bundle 多 metric 概览）
+> **Phase 4f ✓ 语义底表库（6 dwm wide tables + 13 新 metric + lint 三规则）**
 > Phase 4g ⏳ Benchmark 30 题 + Golden SQL 库
+
+**Phase 4f 概要**：引入 `dwm_disbursement / dwm_application / dwm_repayment / dwm_fpd / dwm_current_overdue / dwm_credit_line` 6 张 DuckDB View 作为宽表层；5 个 metric 迁移 datasource → 宽表 + `strategy_hit_rate` 升 A；新增 13 个 metric（首逾 D1/7/30 6 个 + 放款人数 2 个 + 在逾 2 个 + 授信 3 个）。语义层 6 域 19 metric → 6 域 32 metric；A 路径覆盖率 ~50% → ~95%；lint 增 3 条 dwm 规则；UI 端 KPI bundle 自动命中 fpd/credit/disbursement 三个 metric_group。
 
 ## 快速开始
 
