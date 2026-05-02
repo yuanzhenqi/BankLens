@@ -20,3 +20,25 @@
     - { name: income_level, type: string }
     - { name: credit_score_bin, type: string }
     - { name: is_first_loan, type: boolean }
+
+- name: dwm_application
+  source: dwm_application.sql
+  base_tables: [dwd_loan_apply, dwd_model_score, dwd_strategy_decision, dim_customer]
+  fields:
+    - { name: apply_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: apply_date, type: date }
+    - { name: apply_month, type: string }
+    - { name: apply_amount, type: decimal }
+    - { name: apply_status, type: string }
+    - { name: strategy_decision, type: string }
+    - { name: latest_score, type: decimal }
+    - { name: score_bin, type: string }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+    - { name: credit_score_bin, type: string }
+    - { name: is_first_apply, type: boolean }
