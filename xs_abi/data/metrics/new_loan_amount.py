@@ -1,23 +1,19 @@
-"""新增放款金额：SUM(loan_amount) where stat_date = disbursement_date.
-
-注意：time_col 是 disbursement_date，不是 stat_date.
-default_where 含 stat_date = disbursement_date 防止重复计数.
-"""
+"""新增放款金额：SUM(disbursement_amount) FROM dwm_disbursement (Phase 4f 迁移)."""
 from __future__ import annotations
 
 from xs_abi.agents.state import ParsedIntent
 from xs_abi.data.metrics._builder import MetricSpec, build_sql
-from xs_abi.data.metrics._values import LOAN_FILTER_VALUES
+from xs_abi.data.metrics._values import DISBURSEMENT_FILTER_VALUES
 
 _SPEC = MetricSpec(
     name="new_loan_amount",
-    table="dws_loan_daily_snapshot",
-    agg_expr="SUM(loan_amount)",
-    default_where=("stat_date = disbursement_date",),
+    table="dwm_disbursement",
+    agg_expr="SUM(disbursement_amount)",
+    default_where=(),
     time_col="disbursement_date",
-    valid_filter_keys=("product_type", "channel", "region"),
-    valid_dimensions=("product_type", "channel", "region"),
-    valid_filter_values=LOAN_FILTER_VALUES,
+    valid_filter_keys=("product_type", "channel", "region", "income_level", "age_bin"),
+    valid_dimensions=("product_type", "channel", "region", "income_level", "age_bin", "gender"),
+    valid_filter_values=DISBURSEMENT_FILTER_VALUES,
 )
 
 

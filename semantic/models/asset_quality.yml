@@ -63,6 +63,31 @@ datasources:
       - { name: period_no, type: int }
       - { name: repayment_type, type: string, description: "normal/early/overdue" }
 
+  - name: dwm_disbursement
+    type: duckdb
+    entity: loan
+    description: "放款宽表（Phase 4f） — 一行一笔放款，含 customer/product 维度"
+    grain: loan
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: disbursement_date, type: date }
+      - { name: disbursement_amount, type: "decimal(18,2)" }
+      - { name: disbursement_month, type: string }
+      - { name: disbursement_quarter, type: string }
+      - { name: loan_status, type: string }
+      - { name: term_months, type: int }
+      - { name: interest_rate, type: "decimal(6,4)" }
+      - { name: product_type, type: string }
+      - { name: product_name, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+      - { name: is_first_loan, type: boolean }
+
 dimensions:
   - name: product_type
     label: "产品类型"
@@ -128,6 +153,16 @@ dimensions:
       - { value: early, label: 提前还款, aliases: [提前还款, 提前结清] }
       - { value: overdue, label: 逾期还款 }
 
+  - name: disbursement_month
+    label: "放款月份字段"
+    synonyms: [disbursement_month]
+    source:
+      datasource: dwm_disbursement
+      field: disbursement_month
+    type: time
+    grains: [month]
+    default_grain: month
+
 metrics:
   - name: overdue_rate_m3
     label: "M3+ 逾期率"
@@ -163,18 +198,17 @@ metrics:
     description: "当期新放款金额合计"
     synonyms: [放款额, 新发放贷款, 放款金额, 新增放款]
     type: simple
-    sql: "SUM(loan_amount)"
-    datasource: dws_loan_daily_snapshot
+    sql: "SUM(disbursement_amount)"
+    datasource: dwm_disbursement
     format: currency
     precision: 2
-    default_filters:
-      - "stat_date = disbursement_date"
-    valid_dimensions: [product_type, channel, region, stat_date]
+    default_filters: []
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
     valid_grains: [day, month, quarter, year]
     default_grain: month
     owner: risk_modeling@bank.com
     certified: true
-    version: "1.0"
+    version: "1.1"
 
   - name: principal_balance
     label: "在贷余额"
