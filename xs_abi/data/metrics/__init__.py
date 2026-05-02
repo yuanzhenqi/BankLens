@@ -17,6 +17,7 @@ from xs_abi.data.metrics.overdue_rate_m1 import compose as _overdue_rate_m1
 from xs_abi.data.metrics.overdue_rate_m3 import compose as _overdue_rate_m3
 from xs_abi.data.metrics.principal_balance import compose as _principal_balance
 from xs_abi.data.metrics.reject_rate import compose as _reject_rate
+from xs_abi.data.metrics.strategy_hit_rate import compose as _strategy_hit_rate
 from xs_abi.data.metrics.vintage_d1plus_rate import compose as _vintage_d1plus_rate
 from xs_abi.data.metrics.vintage_d30plus_rate import compose as _vintage_d30plus_rate
 from xs_abi.data.metrics.vintage_d7plus_rate import compose as _vintage_d7plus_rate
@@ -35,6 +36,7 @@ COMPOSERS = {
     "collection_recovery_rate": _collection_recovery_rate,
     "collection_case_count": _collection_case_count,
     "apply_count": _apply_count,
+    "strategy_hit_rate": _strategy_hit_rate,
     "customer_count": _customer_count,
     "new_customer_count": _new_customer_count,
     "vintage_d1plus_rate": _vintage_d1plus_rate,

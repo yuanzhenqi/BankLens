@@ -69,3 +69,18 @@ def test_reject_rate_uses_dwm_application(db):
     rows = con.execute(sql).fetchall()
     assert len(rows) >= 2
     con.close()
+
+
+def test_strategy_hit_rate_a_path_uses_dwm_application(db):
+    intent = ParsedIntent(metrics=["strategy_hit_rate"], dimensions=["product_type"], filters={})
+    sql = COMPOSERS["strategy_hit_rate"](intent)
+    assert "dwm_application" in sql
+    assert "strategy_decision" in sql
+    con = duckdb.connect(str(db), read_only=True)
+    rows = con.execute(sql).fetchall()
+    assert len(rows) >= 2
+    # ratio ∈ [0, 1]
+    for r in rows:
+        if r[-1] is not None:
+            assert 0 <= float(r[-1]) <= 1
+    con.close()

@@ -82,6 +82,30 @@ datasources:
       - { name: sample_cnt, type: int }
       - { name: reject_rate, type: double }
 
+  - name: dwm_application
+    type: duckdb
+    entity: apply
+    description: "申请宽表（Phase 4f）— 一行一笔申请，含 customer/score/strategy 维度"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: apply_date, type: date }
+      - { name: apply_month, type: string }
+      - { name: apply_amount, type: "decimal(18,2)" }
+      - { name: apply_status, type: string }
+      - { name: strategy_decision, type: string }
+      - { name: latest_score, type: "decimal(8,4)" }
+      - { name: score_bin, type: string }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+      - { name: is_first_apply, type: boolean }
+
 dimensions:
   - name: model_name
     label: "模型名"
@@ -190,26 +214,26 @@ metrics:
 
   - name: strategy_hit_rate
     label: "策略命中率"
-    description: "命中具体规则的决策数 / 该策略总决策数"
-    synonyms: [策略命中率, 规则命中率]
+    description: "命中具体策略的决策数 / 申请总数"
+    synonyms: [策略命中率, 规则命中率, 策略覆盖率]
     type: ratio
     numerator:
-      sql: "SUM(CASE WHEN rule_hit IS NOT NULL THEN 1 ELSE 0 END)"
-      datasource: dwd_strategy_decision
+      sql: "SUM(CASE WHEN strategy_decision IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_application
     denominator:
       sql: "COUNT(*)"
-      datasource: dwd_strategy_decision
+      datasource: dwm_application
     format: percent
     precision: 4
-    valid_dimensions: [strategy_name, decision, decision_date]
+    valid_dimensions: [product_type, channel, region, score_bin, income_level, age_bin, apply_month]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
-    certified: false
-    version: "1.0"
+    certified: true
+    version: "2.0"
     business_rules:
-      - "rule_hit IS NULL 表示走默认决策"
-      - "通常按 strategy_name 拆分单独看；总命中率混合多策略意义不大"
+      - "strategy_decision IS NULL 表示走默认决策（未走策略路径）"
+      - "Phase 4f：从 dwd_strategy_decision (rule_hit) 升级为 dwm_application (strategy_decision) A 路径"
 
   - name: model_ks
     label: "模型 KS"
