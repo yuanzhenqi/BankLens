@@ -10,6 +10,48 @@ from xs_abi.app.state import AppState
 from xs_abi.app.theme import COLORS
 
 
+def _render_action_bar_above_result(state: AppState) -> None:
+    """T2: heatmap/kpi_bundle 路径的 contextual 控件栏（quick_action_bar）.
+
+    从 result.parsed_intent 恢复 ParsedIntent（若 state 上还没有），
+    再渲染快捷切换控件条。没有合适控件时 quick_action_bar 自己 no-op。
+    """
+    layer = getattr(state, "semantic_layer", None)
+    if not layer:
+        return
+
+    from xs_abi.agents.state import ParsedIntent
+    from xs_abi.app.components.quick_action_bar import quick_action_bar
+
+    if state.parsed_intent is None:
+        raw = getattr(state.result, "parsed_intent", None)
+        if isinstance(raw, dict):
+            try:
+                state.parsed_intent = ParsedIntent(**raw)
+            except Exception:  # noqa: BLE001
+                pass
+        elif isinstance(raw, ParsedIntent):
+            state.parsed_intent = raw
+
+    async def _on_apply(action) -> None:
+        if hasattr(state, "on_quick_action") and state.on_quick_action:
+            await state.on_quick_action(action.intent, action.label)
+        else:
+            ui.notify(f"未连接到 orchestrator: {action.label}", type="warning")
+
+    quick_action_bar(state, layer, _on_apply)
+
+
+def _render_action_buttons_row(state: AppState) -> None:
+    """T2: heatmap/kpi_bundle 路径的 ⭐📤📋 action 按钮行（无 tab 时独立一行）."""
+    with ui.row().classes("w-full items-center px-4 py-2 border-b").style(
+        f"background: {COLORS['surface_2']};"
+    ):
+        ui.space()
+        from xs_abi.app.components.action_buttons import action_buttons
+        action_buttons(state)
+
+
 def _render_follow_up_input(state: AppState) -> None:
     """底部小输入框 — LLM 兜底（multi-turn 长尾）."""
     with ui.row().classes("w-full items-center gap-2 p-2 border-t").style(
@@ -71,16 +113,21 @@ def result_view(state: AppState) -> None:
 
     # Phase 4d: vintage chart 走专用 view（含切片器 + 视图 toggle）
     if result.chart_type == "heatmap":
+        _render_action_bar_above_result(state)   # T2: contextual 控件栏
+        _render_action_buttons_row(state)        # T2: ⭐📤📋 行
         from xs_abi.app.components.vintage_view import vintage_view
         vintage_view(result)
         # vintage view 自带视图切换；在主区下方提供 SQL 折叠面板
         with ui.expansion("查看 SQL", icon="code").classes("w-full"):
             from xs_abi.app.components.result_sql import result_sql
             result_sql(result)
+        _render_follow_up_input(state)           # T2: 底部继续问
         return
 
     # Phase 4e: KPI bundle (多 metric) 走专用 grid 视图
     if getattr(result, "kpi_bundle", None) and len(result.kpi_bundle) > 1:
+        _render_action_bar_above_result(state)   # T2: contextual 控件栏
+        _render_action_buttons_row(state)        # T2: ⭐📤📋 行
         from xs_abi.app.components.kpi_bundle_view import kpi_bundle_view
         kpi_bundle_view(result)
         # 折叠面板：明细数据 + SQL（按第一列名分桶合并）
@@ -152,6 +199,7 @@ def result_view(state: AppState) -> None:
         with ui.expansion("查看 SQL", icon="code").classes("w-full"):
             from xs_abi.app.components.result_sql import result_sql
             result_sql(result)
+        _render_follow_up_input(state)           # T2: 底部继续问
         return
 
     # Phase 4h M4: contextual 控件栏（query header 之后、tab 容器之上）

@@ -36,6 +36,53 @@ from xs_abi.llm.base import LLMClient
 from xs_abi.llm.vector_store import VectorStore
 
 
+# ============== 모듈级 semantic layer 缓存（T3: grain auto-fill 用）==============
+
+_LAYER_CACHE = None
+
+
+def _get_cached_layer():
+    """懒加载并缓存 semantic layer（进程内单例，避免每次 planner 都 IO）."""
+    global _LAYER_CACHE
+    if _LAYER_CACHE is None:
+        from xs_abi.semantic.loader import load_directory
+        _LAYER_CACHE = load_directory(Path("semantic/models"))
+    return _LAYER_CACHE
+
+
+def _patch_default_grain(intent: ParsedIntent, layer) -> None:
+    """T3: 如果 granularity=None 且第一个 metric 有 default_grain，自动补.
+
+    规则：
+    - intent.granularity 已有值 → 不覆盖
+    - metric.default_grain 为 "" 或 metric 不在 layer → 不补
+    - default_grain 必须在 metric.valid_grains 里（或 valid_grains 为空时也补）
+    """
+    if intent.granularity:
+        return
+    if not intent.metrics or not layer:
+        return
+
+    metric_name = intent.metrics[0]
+    metric_obj = None
+    for d in layer.domains:
+        for m in d.metrics:
+            if m.name == metric_name:
+                metric_obj = m
+                break
+        if metric_obj:
+            break
+
+    if not metric_obj or not metric_obj.default_grain:
+        return
+    # 如果 valid_grains 非空，只在里面才补；如果 valid_grains=[]，也跳过
+    if metric_obj.valid_grains and metric_obj.default_grain not in metric_obj.valid_grains:
+        return
+    if not metric_obj.valid_grains:
+        return  # KPI 类（valid_grains=[]）不补
+    intent.granularity = metric_obj.default_grain  # type: ignore[assignment]
+
+
 # ============== 节点函数 ==============
 
 def _make_planner_node(llm: LLMClient, previous_intent: ParsedIntent | None = None):
@@ -43,6 +90,8 @@ def _make_planner_node(llm: LLMClient, previous_intent: ParsedIntent | None = No
         t0 = time.time()
         try:
             intent = await plan(state.user_query, llm, previous_intent=previous_intent)
+            # T3: grain auto-fill — 补 planner 未输出 granularity 的情况
+            _patch_default_grain(intent, _get_cached_layer())
             duration = int((time.time() - t0) * 1000)
             state.parsed_intent = intent
             state.agent_trace.append(AgentStep(
@@ -485,6 +534,8 @@ async def run_graph(
             chart_type=last_state.chart_type or "table",
             duration_ms=sum(s.duration_ms for s in last_state.agent_trace),
             kpi_bundle=last_state.kpi_bundle,
+            # T1: 写入 parsed_intent snapshot 供 quick_action_bar 恢复
+            parsed_intent=last_state.parsed_intent.model_dump() if last_state.parsed_intent else None,
         ),
     )
 
@@ -645,5 +696,7 @@ async def run_with_intent(
             chart_type=chart_type,
             duration_ms=total_ms,
             kpi_bundle=None,
+            # T1: 写入 parsed_intent snapshot 供 quick_action_bar 恢复
+            parsed_intent=intent.model_dump() if intent else None,
         ),
     )

@@ -49,6 +49,8 @@ class QueryResult:
     duration_ms: int
     # Phase 4e: 多 metric 并行结果（None 或 单 metric 不走 bundle 视图）
     kpi_bundle: Optional[list[dict]] = None
+    # Phase 4i T1: ParsedIntent.model_dump() snapshot（供 quick_action_bar 恢复 intent）
+    parsed_intent: Optional[dict] = None
 
 
 @dataclass

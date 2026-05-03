@@ -133,6 +133,23 @@ dimensions 字段规则（重要）:
 "在线变量数" → metrics=[feature_count]
 "变量按数据源分类" → metrics=[feature_count], dimensions=[data_source]
 
+## 时间序列默认（重要）
+
+如果用户问"X 情况 / X 概览 / X 趋势 / 看 X / X 怎么样 / X 表现"，且 X 是支持时间维度的 metric（含 valid_grains 含 month/quarter），**默认补 granularity='month'**，输出最近 12 个月的时间序列。
+
+例外（不要补 granularity）：
+- 用户明确说"今天/当前/现在/此刻"→ granularity=null（出快照）
+- KPI 类（model_active_count / feature_count）这些 valid_grains=[] 的 metric → 仍 null
+- 用户已明确指定其他时间词（"近 3 天"/"今年 Q1"）→ 用用户指定的
+
+例：
+- "在逾情况" → metrics=[current_overdue_count], granularity=month
+- "首逾情况" → metrics=[fpd_d1_rate, fpd_d7_rate, fpd_d30_rate], granularity=month
+- "放款情况" → metrics=[new_loan_amount, disbursement_customer_count, avg_loan_amount], granularity=month
+- "授信概览" → metrics=[credit_grant_amount, credit_grant_count, credit_utilization], granularity=month
+- "今天的拒绝率" → metrics=[reject_rate], granularity=null（用户明确说"今天"）
+- "在线模型数" → metrics=[model_active_count], granularity=null（KPI 类）
+
 {% if previous_intent_json is defined and previous_intent_json and previous_intent_json != "null" %}
 ## 上下文（上一次的查询意图）— 用于"长尾继续问"
 
