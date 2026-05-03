@@ -8,8 +8,11 @@ COLORS: dict[str, str] = {
     "text": "#111827",
     "text_dim": "#6b7280",
     "text_dim2": "#9ca3af",
-    "primary": "#2563eb",
+    "primary": "#2d8a5f",        # Phase 4h: emerald 主色（与 exec-deck 一致）
     "primary_bg": "#eff6ff",
+    "accent": "#86c995",         # Phase 4h: emerald accent
+    "accent_2": "#4a9b6a",       # Phase 4h: emerald accent 2
+    "surface_2": "#f4faf6",      # Phase 4h: emerald 浅绿背景
     "success": "#10b981",
     "success_bg": "#ecfdf5",
     "warning": "#f59e0b",

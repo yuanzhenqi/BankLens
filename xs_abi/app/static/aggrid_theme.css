@@ -1,0 +1,38 @@
+/* AG-Grid 自定义主题 — 配 emerald 浅绿色 (Phase 4h) */
+.ag-theme-quartz-emerald {
+  --ag-font-family: -apple-system, "PingFang SC", sans-serif;
+  --ag-font-size: 13px;
+  --ag-row-height: 36px;
+  --ag-header-height: 40px;
+  --ag-header-background-color: #f4faf6;
+  --ag-header-foreground-color: #15302a;
+  --ag-row-hover-color: #eef7f1;
+  --ag-selected-row-background-color: #d2eedb;
+  --ag-border-color: rgba(20,60,40,0.10);
+  --ag-data-color: #15302a;
+}
+
+/* 斑马纹 */
+.ag-theme-quartz-emerald .ag-row-zebra {
+  background: #fafefb;
+}
+
+/* 数值列右对齐 + 数字等宽 */
+.ag-theme-quartz-emerald .tabular-nums {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* 最值高亮 */
+.ag-theme-quartz-emerald .ag-cell-max-value {
+  font-weight: 700;
+  color: #2d8a5f;
+}
+.ag-theme-quartz-emerald .ag-cell-min-value {
+  color: #6c757d;
+}
+
+/* 表头粗体 */
+.ag-theme-quartz-emerald .ag-header-cell-label {
+  font-weight: 700;
+}

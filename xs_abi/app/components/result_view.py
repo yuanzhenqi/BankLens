@@ -130,11 +130,17 @@ def result_view(state: AppState) -> None:
             result_sql(result)
         return
 
-    # Tab 切换
-    with ui.tabs().classes("w-full") as tabs:
-        tab_table = ui.tab("📊 数据表格")
-        tab_chart = ui.tab("📈 图表")
-        tab_sql = ui.tab("📝 SQL")
+    # Tab 切换 + action buttons（Phase 4h M1）
+    with ui.row().classes("w-full items-center gap-2 px-4 border-b").style(
+        f"background: {COLORS['surface_2']};"
+    ):
+        with ui.tabs().classes("flex-none") as tabs:
+            tab_table = ui.tab("📊 数据")
+            tab_chart = ui.tab("📈 图表")
+            tab_sql = ui.tab("📝 SQL")
+        ui.space()
+        from xs_abi.app.components.action_buttons import action_buttons
+        action_buttons(state)
 
     with ui.tab_panels(tabs, value=tab_table).classes("w-full p-4 flex-1"):
         with ui.tab_panel(tab_table):

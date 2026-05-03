@@ -18,8 +18,33 @@ from xs_abi.app.state import AppState
 from xs_abi.app.theme import COLORS
 
 
+def _add_global_styles() -> None:
+    """注入全局 CSS 变量 + 字体设置（Phase 4h emerald 主题）."""
+    ui.add_head_html("""
+<style>
+:root {
+  --xs-primary: #2d8a5f;
+  --xs-accent: #86c995;
+  --xs-surface-2: #f4faf6;
+  --xs-border: rgba(20,60,40,0.10);
+}
+body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+</style>
+""")
+    # 加载 AG-Grid emerald 自定义主题 CSS
+    static_dir = Path(__file__).parent / "static"
+    css_file = static_dir / "aggrid_theme.css"
+    if css_file.exists():
+        ui.add_head_html(
+            f"<link rel='stylesheet' href='/static/aggrid_theme.css'>"
+        )
+    app.add_static_files("/static", str(static_dir))
+
+
 def _build_page() -> None:
     """每次 @ui.page("/") 触发：构建独立的 AppState + UI."""
+    _add_global_styles()
     state = AppState()
     db_path = Path("duckdb/xs_abi.duckdb")
 
