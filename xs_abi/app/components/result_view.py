@@ -139,55 +139,42 @@ def result_view(state: AppState) -> None:
             for first_col, entries in groups.items():
                 if first_col == "__single_row__":
                     # 单行 entries：每个独立小表（合并意义不大）
+                    from xs_abi.app.components.result_table import build_aggrid_config
                     for entry in entries:
                         ui.label(entry.get("metric", "?")).style(
                             f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
                         )
                         cols = entry.get("columns", [])
                         rows = entry.get("rows", [])
-                        col_defs = [{"field": c, "headerName": c} for c in cols]
-                        row_dicts = [
-                            {c: r[i] for i, c in enumerate(cols) if i < len(r)}
-                            for r in rows
-                        ]
-                        ui.aggrid({
-                            "columnDefs": col_defs,
-                            "rowData": row_dicts,
-                            "domLayout": "normal",
-                        }).classes("w-full")
+                        cfg = build_aggrid_config(cols, rows)
+                        cfg["domLayout"] = "normal"
+                        ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald")
                     continue
                 # 多行同 first_col 桶
                 if len(entries) >= 2:
                     # 合并为单表
+                    from xs_abi.app.components.result_table import build_aggrid_config
                     metric_label = " + ".join(e.get("metric", "?") for e in entries)
                     ui.label(f"按 {first_col} 合并: {metric_label}").style(
                         f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
                     )
-                    cols, row_dicts = merge_group_rows(entries)
-                    col_defs = [{"field": c, "headerName": c} for c in cols]
-                    ui.aggrid({
-                        "columnDefs": col_defs,
-                        "rowData": row_dicts,
-                        "domLayout": "normal",
-                    }).classes("w-full").style("height: 360px;")
+                    cols, row_dicts_orig = merge_group_rows(entries)
+                    rows_as_lists = [[d.get(c) for c in cols] for d in row_dicts_orig]
+                    cfg = build_aggrid_config(cols, rows_as_lists)
+                    cfg["domLayout"] = "normal"
+                    ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 360px;")
                 else:
                     # 桶里只 1 个 metric（如 vintage 单独）→ 显示原始所有列
+                    from xs_abi.app.components.result_table import build_aggrid_config
                     entry = entries[0]
                     ui.label(entry.get("metric", "?")).style(
                         f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
                     )
                     cols = entry.get("columns", [])
                     rows = entry.get("rows", [])
-                    col_defs = [{"field": c, "headerName": c} for c in cols]
-                    row_dicts = [
-                        {c: r[i] for i, c in enumerate(cols) if i < len(r)}
-                        for r in rows
-                    ]
-                    ui.aggrid({
-                        "columnDefs": col_defs,
-                        "rowData": row_dicts,
-                        "domLayout": "normal",
-                    }).classes("w-full").style("height: 360px;")
+                    cfg = build_aggrid_config(cols, rows)
+                    cfg["domLayout"] = "normal"
+                    ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 360px;")
             # error metric 末尾标注
             error_entries = [e for e in result.kpi_bundle if "error" in e]
             for entry in error_entries:
