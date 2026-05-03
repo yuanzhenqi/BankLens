@@ -50,6 +50,53 @@ def _get_cached_layer():
     return _LAYER_CACHE
 
 
+def _build_column_labels(
+    intent: "ParsedIntent | None",
+    columns: list[str],
+    layer,
+) -> "tuple[dict[str, str], str | None]":
+    """根据 intent 主 metric 和 columns 派生 (column_labels, metric_label).
+
+    column_labels: {col_name: 中文 label}，覆盖 metric / dimension / time grain 三类
+    metric_label: 主 metric 的中文 label（卡片标题、chart 顶部标题用）
+
+    健壮：layer=None / intent=None / columns=空 均安全返回空。
+    """
+    if not layer:
+        return ({}, None)
+    column_labels: dict[str, str] = {}
+    metric_label: str | None = None
+
+    # 收集 layer 内所有 metric / dimension 的 name → label 映射
+    metric_map: dict[str, str] = {}
+    dim_map: dict[str, str] = {}
+    for d in layer.domains:
+        for m in d.metrics:
+            metric_map[m.name] = m.label or m.name
+        for dim in d.dimensions:
+            dim_map[dim.name] = dim.label or dim.name
+
+    # 为本次 columns 填 labels
+    for c in (columns or []):
+        if c in metric_map:
+            column_labels[c] = metric_map[c]
+        elif c in dim_map:
+            column_labels[c] = dim_map[c]
+        elif c == "month":
+            column_labels[c] = "月份"
+        elif c == "quarter":
+            column_labels[c] = "季度"
+        elif c == "day":
+            column_labels[c] = "日期"
+        # 其他保留原名（不写入，调用方 .get(c, c) 兜底）
+
+    # 主 metric label
+    if intent and intent.metrics:
+        metric_label = metric_map.get(intent.metrics[0])
+
+    return (column_labels, metric_label)
+
+
 def _patch_default_grain(intent: ParsedIntent, layer) -> None:
     """T3: 如果 granularity=None 且第一个 metric 有 default_grain，自动补.
 
@@ -312,8 +359,14 @@ async def _run_multi_metric_bundle(
                 if pd.api.types.is_datetime64_any_dtype(df[col]):
                     df[col] = df[col].dt.strftime("%Y-%m-%d")
             cols = list(df.columns)
+            # Phase 4k T2: 每个 entry 单独计算 column_labels / metric_label
+            sub_labels, sub_metric_label = _build_column_labels(
+                sub_intent, cols, _get_cached_layer()
+            )
             bundle.append({
                 "metric": metric_name,
+                "metric_label": sub_metric_label,
+                "column_labels": sub_labels,
                 "columns": cols,
                 "rows": df.values.tolist(),
                 "sql": sub_sql,
@@ -559,6 +612,10 @@ async def run_graph(
         return
 
     metric = last_state.linked_metrics[0].name if last_state.linked_metrics else "unknown"
+    # Phase 4k T2: 注入 column_labels / metric_label
+    col_labels, m_label = _build_column_labels(
+        last_state.parsed_intent, last_state.columns, _get_cached_layer()
+    )
     yield StateUpdate(
         kind="final_result",
         payload=QueryResult(
@@ -573,6 +630,8 @@ async def run_graph(
             kpi_bundle=last_state.kpi_bundle,
             # T1: 写入 parsed_intent snapshot 供 quick_action_bar 恢复
             parsed_intent=last_state.parsed_intent.model_dump() if last_state.parsed_intent else None,
+            column_labels=col_labels or None,
+            metric_label=m_label,
         ),
     )
 
@@ -620,6 +679,9 @@ async def run_with_intent(
                 detail={"metrics": metrics},
             ),
         )
+        # Phase 4k T2: 注入 column_labels / metric_label（multi-metric bundle 用第一个 entry 的）
+        first_col_labels = first_entry.get("column_labels") or {}
+        first_metric_label = first_entry.get("metric_label")
         yield StateUpdate(
             kind="final_result",
             payload=QueryResult(
@@ -633,6 +695,8 @@ async def run_with_intent(
                 duration_ms=int((time.time() - t_start) * 1000),
                 kpi_bundle=bundle,
                 parsed_intent=intent.model_dump() if intent else None,
+                column_labels=first_col_labels or None,
+                metric_label=first_metric_label,
             ),
         )
         return
@@ -763,6 +827,10 @@ async def run_with_intent(
         ),
     )
 
+    # Phase 4k T2: 注入 column_labels / metric_label（单 metric 路径）
+    single_col_labels, single_metric_label = _build_column_labels(
+        intent, columns, _get_cached_layer()
+    )
     yield StateUpdate(
         kind="final_result",
         payload=QueryResult(
@@ -777,5 +845,7 @@ async def run_with_intent(
             kpi_bundle=None,
             # T1: 写入 parsed_intent snapshot 供 quick_action_bar 恢复
             parsed_intent=intent.model_dump() if intent else None,
+            column_labels=single_col_labels or None,
+            metric_label=single_metric_label,
         ),
     )

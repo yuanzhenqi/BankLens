@@ -90,33 +90,39 @@ def _render_kpi_bundle_details(result: Any) -> None:
         for first_col, entries in groups.items():
             if first_col == "__single_row__":
                 for entry in entries:
-                    ui.label(entry.get("metric", "?")).style(
+                    ui.label(entry.get("metric_label") or entry.get("metric", "?")).style(
                         f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
                     )
                     cols = entry.get("columns", [])
                     rows = entry.get("rows", [])
-                    cfg = build_aggrid_config(cols, rows)
+                    cfg = build_aggrid_config(cols, rows, column_labels=entry.get("column_labels"))
                     cfg["domLayout"] = "normal"
                     ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald")
                 continue
             if len(entries) >= 2:
-                metric_label = " + ".join(e.get("metric", "?") for e in entries)
-                ui.label(f"按 {first_col} 合并: {metric_label}").style(
+                # 合并表标题用中文 label（如有），无则原 metric name
+                merged_label = " + ".join(
+                    e.get("metric_label") or e.get("metric", "?") for e in entries
+                )
+                first_col_label = (entries[0].get("column_labels") or {}).get(first_col, first_col)
+                ui.label(f"按 {first_col_label} 合并: {merged_label}").style(
                     f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
                 )
                 cols, row_dicts_orig = merge_group_rows(entries)
                 rows_as_lists = [[d.get(c) for c in cols] for d in row_dicts_orig]
-                cfg = build_aggrid_config(cols, rows_as_lists)
+                # 合并表的 column_labels：第一 entry 的 labels 作基础（时间列有 label）
+                merged_col_labels = dict(entries[0].get("column_labels") or {})
+                cfg = build_aggrid_config(cols, rows_as_lists, column_labels=merged_col_labels or None)
                 cfg["domLayout"] = "normal"
                 ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 360px;")
             else:
                 entry = entries[0]
-                ui.label(entry.get("metric", "?")).style(
+                ui.label(entry.get("metric_label") or entry.get("metric", "?")).style(
                     f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
                 )
                 cols = entry.get("columns", [])
                 rows = entry.get("rows", [])
-                cfg = build_aggrid_config(cols, rows)
+                cfg = build_aggrid_config(cols, rows, column_labels=entry.get("column_labels"))
                 cfg["domLayout"] = "normal"
                 ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 360px;")
         # error metric 末尾标注

@@ -335,6 +335,18 @@ def result_chart(result: Any) -> None:
             f"color: {COLORS['text_dim']};"
         )
         return
+    # Phase 4k T2: 加中文 metric_label 作为 chart 顶部标题
+    metric_label = getattr(result, "metric_label", None)
+    if metric_label:
+        option["title"] = {
+            "text": metric_label,
+            "left": "center",
+            "top": 5,
+            "textStyle": {"fontSize": 14, "fontWeight": 600, "color": "#15302a"},
+        }
+        # 给 grid 顶部腾空间
+        if "grid" in option:
+            option["grid"]["top"] = max(option["grid"].get("top", 20), 40)
     ui.echart(option).classes("w-full").style("height: 240px;")
 
 

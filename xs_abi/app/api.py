@@ -51,6 +51,9 @@ class QueryResult:
     kpi_bundle: Optional[list[dict]] = None
     # Phase 4i T1: ParsedIntent.model_dump() snapshot（供 quick_action_bar 恢复 intent）
     parsed_intent: Optional[dict] = None
+    # Phase 4k T2: 列中文 label 映射 + 主 metric 中文 label（表头 / 图表标题汉化）
+    column_labels: Optional[dict] = None   # {column_name: 中文 label}
+    metric_label: Optional[str] = None     # 主 metric 的中文 label（卡片/chart 标题用）
 
 
 @dataclass

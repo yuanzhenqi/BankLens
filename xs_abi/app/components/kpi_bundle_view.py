@@ -150,7 +150,9 @@ def kpi_bundle_view(result: Any) -> None:
         for entry in bundle:
             with ui.card().classes("p-4"):
                 metric_name = entry.get("metric", "?")
-                ui.label(metric_name).style(
+                # Phase 4k T2: 优先用中文 metric_label，无则原 metric name
+                display_name = entry.get("metric_label") or metric_name
+                ui.label(display_name).style(
                     f"font-size: 11px; color: {COLORS['text_dim']};"
                 )
                 if entry.get("path") == "C":
