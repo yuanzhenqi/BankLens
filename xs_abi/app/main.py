@@ -61,14 +61,14 @@ def _build_page() -> None:
     state.semantic_layer = _SEMANTIC_LAYER
 
     async def handle_submit(query: str) -> None:
-        state.start_query(query)
+        state.reset_and_start(query)   # T4: 新会话 — 清空 feed
         _refresh()
         async for update in run_query(query, db_path=db_path):
             if update.kind == "agent_completed":
                 state.append_agent_step(update.payload)
                 _refresh()
             elif update.kind == "final_result":
-                state.finish_query(update.payload)
+                state.finish_query(update.payload)   # finish_query 已改成 append
                 _refresh()
             elif update.kind == "error":
                 state.fail_query(str(update.payload))
@@ -87,6 +87,7 @@ def _build_page() -> None:
         state.is_loading = True
         state.error_message = None
         state.parsed_intent = intent
+        state.agent_steps.clear()
         _refresh()
         llm = _get_llm_client()
         async for update in run_with_intent(intent, label, db_path, llm):
@@ -94,7 +95,7 @@ def _build_page() -> None:
                 state.append_agent_step(update.payload)
                 _refresh()
             elif update.kind == "final_result":
-                state.finish_query(update.payload)
+                state.replace_latest_result(update.payload)   # T4: 替换不追加
                 _refresh()
             elif update.kind == "error":
                 state.fail_query(str(update.payload))
@@ -109,7 +110,7 @@ def _build_page() -> None:
         from xs_abi.app.api import _get_llm_client, _get_vector_store
 
         prev_intent = state.parsed_intent
-        state.start_query(new_query)
+        state.append_to_feed(new_query)   # T4: append 不 reset
         _refresh()
         llm = _get_llm_client()
         store = _get_vector_store()
@@ -121,7 +122,7 @@ def _build_page() -> None:
                 state.append_agent_step(update.payload)
                 _refresh()
             elif update.kind == "final_result":
-                state.finish_query(update.payload)
+                state.finish_query(update.payload)   # T4: finish_query 已改成 append
                 _refresh()
             elif update.kind == "error":
                 state.fail_query(str(update.payload))

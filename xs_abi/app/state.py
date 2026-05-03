@@ -15,10 +15,12 @@ class AppState:
     current_query: str = ""
     history: list[str] = field(default_factory=list)
     agent_steps: list[AgentStep] = field(default_factory=list)
-    result: Optional[QueryResult] = None
     is_loading: bool = False
     expanded_step: Optional[str] = None  # 当前展开的 agent step name
     error_message: Optional[str] = None  # Phase 4b: 失败原因（None=无失败）
+
+    # Phase 4j T4: feed 流 — 多卡列表（替换原 result 单值字段）
+    results: list[QueryResult] = field(default_factory=list)
 
     # Phase 4h M4: Quick Action + multi-turn
     semantic_layer: Any = None           # SemanticLayer 实例（main.py 启动时注入）
@@ -26,10 +28,37 @@ class AppState:
     on_quick_action: Any = None          # 异步回调 (intent, label) -> None
     trigger_query_with_context: Any = None  # 异步回调 (new_query: str) -> None（长尾兜底）
 
+    @property
+    def result(self) -> Optional[QueryResult]:
+        """向后兼容：返回最新 result（latest in feed）.
+
+        现有代码（sidebar_left/right、result_view 旧路径等）读 state.result 不破。
+        """
+        return self.results[-1] if self.results else None
+
+    def reset_and_start(self, query: str) -> None:
+        """新会话 — 清空 feed + 重置 trace + intent."""
+        self.results.clear()
+        self.parsed_intent = None
+        self.agent_steps.clear()
+        self.start_query(query)
+
+    def append_to_feed(self, query: str) -> None:
+        """继续问 — 保留 feed，追加新一轮."""
+        self.start_query(query)
+
+    def replace_latest_result(self, result: QueryResult) -> None:
+        """控件 refine — 替换最新 result，不增 feed 长度."""
+        if self.results:
+            self.results[-1] = result
+        else:
+            self.results.append(result)
+        self.is_loading = False
+        self.error_message = None
+
     def start_query(self, query: str) -> None:
         self.current_query = query
         self.agent_steps = []
-        self.result = None
         self.is_loading = True
         self.expanded_step = None
         self.error_message = None  # 新查询清空上次错误
@@ -43,7 +72,8 @@ class AppState:
         self.agent_steps.append(step)
 
     def finish_query(self, result: QueryResult) -> None:
-        self.result = result
+        """Phase 4j T4: append to feed（不再覆盖）."""
+        self.results.append(result)
         self.is_loading = False
         if self.current_query and self.current_query not in self.history:
             self.history.append(self.current_query)
