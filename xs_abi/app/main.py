@@ -95,7 +95,15 @@ def _build_page() -> None:
                 state.append_agent_step(update.payload)
                 _refresh()
             elif update.kind == "final_result":
-                state.replace_latest_result(update.payload)   # T4: 替换不追加
+                r = update.payload
+                print(
+                    f"[quick_action] received result: metric={r.metric} chart={r.chart_type} "
+                    f"rows={len(r.rows)} kpi_bundle={'有' if r.kpi_bundle else '无'} "
+                    f"parsed_intent={r.parsed_intent}",
+                    flush=True,
+                )
+                state.replace_latest_result(r)
+                state.parsed_intent = intent  # 强制同步（防止旧 multi-metric intent 残留）
                 _refresh()
             elif update.kind == "error":
                 state.fail_query(str(update.payload))
