@@ -5,18 +5,60 @@ from typing import Any
 
 from nicegui import ui
 
+from xs_abi.app.services.favorite_store import add_favorite
 from xs_abi.app.theme import COLORS
 
 
 def action_buttons(state: Any) -> None:
-    """渲染 4 个 action 按钮（⭐ 📤 📋 💬）.
-
-    M1 仅放骨架，⭐ 在 M2 接 favorite_store；📤 📋 在 M5 接逻辑；💬 在 M4 触发底部输入聚焦。
-    """
+    """渲染 4 个 action 按钮."""
     with ui.row().classes("items-center gap-1"):
-        ui.button("⭐", on_click=lambda: ui.notify("收藏功能 M2 实施", type="info")) \
+        ui.button("⭐", on_click=lambda: _open_favorite_dialog(state)) \
             .props("flat dense").tooltip("收藏此查询")
         ui.button("📤", on_click=lambda: ui.notify("CSV 导出 M5 实施", type="info")) \
             .props("flat dense").tooltip("导出 CSV")
         ui.button("📋", on_click=lambda: ui.notify("复制 SQL M5 实施", type="info")) \
             .props("flat dense").tooltip("复制 SQL")
+
+
+def _open_favorite_dialog(state: Any) -> None:
+    """弹出 dialog 让用户给收藏起名."""
+    if not getattr(state, "result", None):
+        ui.notify("没有结果可收藏", type="warning")
+        return
+
+    result = state.result
+    default_label = (state.current_query or result.metric or "")[:30]
+
+    with ui.dialog() as dialog, ui.card().classes("min-w-[400px]"):
+        ui.label("⭐ 收藏这个查询").style("font-size:18px;font-weight:700")
+        ui.label(state.current_query).style(f"color:{COLORS['text_dim']};font-size:13px;margin-top:4px")
+        label_input = ui.input(
+            label="给这个查询起个名字（默认用原句）",
+            value=default_label,
+        ).classes("w-full")
+
+        with ui.row().classes("w-full justify-end gap-2 mt-4"):
+            ui.button("取消", on_click=dialog.close).props("flat")
+
+            def _save():
+                # state.result.parsed_intent 不一定存在；回退到 state.parsed_intent
+                pi = getattr(result, "parsed_intent", None) or getattr(state, "parsed_intent", None)
+                pi_dict = pi.model_dump() if hasattr(pi, "model_dump") else (pi or {})
+                metric_name = result.metric or (
+                    pi_dict.get("metrics", [""])[0] if pi_dict else ""
+                )
+                fav = add_favorite(
+                    label=label_input.value or default_label,
+                    nl_query=state.current_query or "",
+                    parsed_intent=pi_dict,
+                    chart_type=result.chart_type or "",
+                    metric_name=metric_name,
+                )
+                ui.notify(f"已收藏 ⭐ {fav.label}", type="positive")
+                dialog.close()
+                if hasattr(state, "refresh"):
+                    state.refresh()
+
+            ui.button("保存", on_click=_save).props("color=primary")
+
+    dialog.open()

@@ -9,10 +9,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import AsyncIterator, Literal, Optional
 
+from pydantic import BaseModel
+
 from xs_abi.semantic.loader import load_directory
 
 
 # ============== Data contracts (Phase 2 兼容，前端 import 这些) ==============
+
+
+class Favorite(BaseModel):
+    """收藏的查询元数据."""
+    fav_id: str
+    label: str            # 用户起的名字
+    nl_query: str         # 原始 NL 输入
+    parsed_intent: dict   # ParsedIntent.model_dump()（snapshot）
+    chart_type: str       # 收藏时的图表类型
+    metric_name: str      # 主 metric 名
+    created_at: str       # ISO datetime
+
 
 @dataclass
 class AgentStep:

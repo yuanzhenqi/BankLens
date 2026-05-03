@@ -53,6 +53,9 @@ def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
                         )
                     )
 
+        # 收藏段
+        _render_favorites_section(state, on_submit)
+
         # 对话历史
         if state.history:
             (
@@ -91,3 +94,40 @@ def _submit(input_box, on_submit) -> None:
     if text:
         on_submit(text)
         input_box.value = ""
+
+
+def _render_favorites_section(state: AppState, on_submit: Callable[[str], None]) -> None:
+    from xs_abi.app.services.favorite_store import list_favorites, remove_favorite
+
+    ui.label("⭐ 收藏").style(
+        f"font-size:13px;font-weight:700;color:{COLORS['text_dim']};margin-top:12px"
+    )
+
+    favs = list_favorites()
+    if not favs:
+        ui.label("（点击结果右上角 ⭐ 收藏）").style(
+            f"font-size:12px;color:{COLORS['text_dim']};font-style:italic"
+        )
+        return
+
+    for fav in favs[:10]:  # 仅显示最近 10 个
+        with ui.row().classes("w-full items-center justify-between gap-1 hover:bg-gray-50 cursor-pointer rounded px-2 py-1"):
+            ui.label(fav.label).style(
+                f"font-size:13px;color:{COLORS['text']};flex:1;overflow:hidden;text-overflow:ellipsis"
+            ).on("click", lambda f=fav: _replay_favorite(state, f, on_submit)).tooltip(fav.nl_query)
+            ui.button("×", on_click=lambda f=fav: _delete_fav(state, f)) \
+                .props("flat dense size=sm").style(f"color:{COLORS['text_dim']}")
+
+
+def _replay_favorite(state: AppState, fav, on_submit: Callable[[str], None]) -> None:
+    """点击收藏 → 重新触发查询（用 nl_query；M3 接 run_with_intent 后改用 intent 短路）."""
+    state.current_query = fav.nl_query
+    on_submit(fav.nl_query)
+
+
+def _delete_fav(state: AppState, fav) -> None:
+    from xs_abi.app.services.favorite_store import remove_favorite
+    remove_favorite(fav.fav_id)
+    ui.notify(f"已删除收藏: {fav.label}", type="info")
+    if hasattr(state, "refresh"):
+        state.refresh()

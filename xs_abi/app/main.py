@@ -126,4 +126,7 @@ def _warmup() -> None:
 
 def run(host: str = "127.0.0.1", port: int = 8080, reload: bool = False) -> None:
     app.on_startup(_warmup)
-    ui.run(host=host, port=port, title="XS_ABI 智能问数", reload=reload, show=False)
+    ui.run(
+        host=host, port=port, title="XS_ABI 智能问数", reload=reload, show=False,
+        storage_secret="xs_abi_local_storage_v1",  # NiceGUI per-browser cookie storage
+    )
