@@ -22,6 +22,8 @@ class AppState:
     # Phase 4j T4: feed 流 — 多卡列表（替换原 result 单值字段）
     results: list[QueryResult] = field(default_factory=list)
 
+    show_data_labels: bool = False        # Phase 4k T4: chart 数据标签 toggle 状态
+
     # Phase 4h M4: Quick Action + multi-turn
     semantic_layer: Any = None           # SemanticLayer 实例（main.py 启动时注入）
     parsed_intent: Any = None            # 当前 ParsedIntent（用于 quick action 派生）

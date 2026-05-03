@@ -12,7 +12,7 @@ from xs_abi.app.theme import COLORS
 
 
 def action_buttons(state: Any) -> None:
-    """渲染 ⭐ 📤 📋 三个 action 按钮."""
+    """渲染 ⭐ 📤 📋 📍 四个 action 按钮."""
     with ui.row().classes("items-center gap-1"):
         ui.button("⭐", on_click=lambda: _open_favorite_dialog(state)) \
             .props("flat dense").tooltip("收藏此查询")
@@ -20,6 +20,9 @@ def action_buttons(state: Any) -> None:
             .props("flat dense").tooltip("导出 CSV")
         ui.button("📋", on_click=lambda: _copy_sql(state)) \
             .props("flat dense").tooltip("复制 SQL")
+        # NEW: 数据标签 toggle
+        ui.button("📍", on_click=lambda: _toggle_data_labels(state)) \
+            .props("flat dense").tooltip("显示/隐藏数据点上的具体数字")
 
 
 def _open_favorite_dialog(state: Any) -> None:
@@ -96,3 +99,29 @@ def _copy_sql(state: Any) -> None:
         f"navigator.clipboard.writeText(`{sql}`)"
     )
     ui.notify("✓ SQL 已复制到剪贴板", type="positive")
+
+
+def _toggle_data_labels(state: Any) -> None:
+    """切换 ECharts series.label.show（全局所有 chart 实例）."""
+    state.show_data_labels = not getattr(state, "show_data_labels", False)
+    label = "✓ 显示数据标签" if state.show_data_labels else "已隐藏数据标签"
+    ui.notify(label, type="info")
+    # 用 JS 修改全部 echart 实例
+    show = "true" if state.show_data_labels else "false"
+    js = f"""
+    (function(){{
+        document.querySelectorAll('.echarts').forEach(function(el) {{
+            var inst = window.echarts && window.echarts.getInstanceByDom(el);
+            if (inst) {{
+                var opt = inst.getOption();
+                if (opt.series) {{
+                    opt.series.forEach(function(s) {{
+                        if (s.label) s.label.show = {show};
+                    }});
+                    inst.setOption(opt);
+                }}
+            }}
+        }});
+    }})();
+    """
+    ui.run_javascript(js)
