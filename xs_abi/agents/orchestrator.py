@@ -127,6 +127,15 @@ def _make_entity_linker_node(llm: LLMClient, vector_store: VectorStore):
         duration = int((time.time() - t0) * 1000)
         state.linked_metrics = linked
         state.sql_path = path
+
+        # Phase 4i fix: planner 后的 grain auto-fill 在 metrics 是中文 synonym 时查不到 layer。
+        # entity_linker 把 synonym 解成规范 name 后，用 layer 重新查 Metric 对象补 grain。
+        if linked and state.parsed_intent:
+            # 顺手把 metrics 名规范化（synonym → name），避免下游 SQL composer 找不到
+            state.parsed_intent.metrics = [lm.name for lm in linked]
+            if state.parsed_intent.granularity is None:
+                _patch_default_grain(state.parsed_intent, _get_cached_layer())
+
         summary = (
             f"命中 certified · {linked[0].name}" if path == "A" and linked
             else "未命中治理指标，转 C 路径"
