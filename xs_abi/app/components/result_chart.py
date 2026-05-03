@@ -217,12 +217,14 @@ def _heatmap_option(
     rows: list[list],
     selected_segment: str = "all",
     cohort_amounts: dict | None = None,
+    compact: bool = False,
 ) -> dict:
     """Vintage heatmap — cohort × MOB → dpd_rate 颜色梯度.
 
     输入 6 列 [cohort, mob, segment, dpd_rate, cohort_amount, cohort_count].
     仅渲染 segment = selected_segment 的行（默认 'all'）.
     Y 轴 cohort 倒序（最新在顶）；若传 cohort_amounts，Y 轴 label 含放款金额.
+    compact=True 用于 small multiples 场景，调小字号 + Y 轴换行.
     """
     if not rows:
         return {"_skip": True}
@@ -235,11 +237,18 @@ def _heatmap_option(
     mob_to_idx = {m: i for i, m in enumerate(mobs)}
     # Y 轴 label：cohort 日期 + 放款金额（如有）
     if cohort_amounts:
-        yaxis_labels = [
-            f"{c}  {_format_amount_compact(cohort_amounts.get(c))}"
-            if cohort_amounts.get(c) is not None else c
-            for c in cohorts
-        ]
+        if compact:
+            yaxis_labels = [
+                f"{c}\n{_format_amount_compact(cohort_amounts.get(c))}"
+                if cohort_amounts.get(c) is not None else c
+                for c in cohorts
+            ]
+        else:
+            yaxis_labels = [
+                f"{c}  {_format_amount_compact(cohort_amounts.get(c))}"
+                if cohort_amounts.get(c) is not None else c
+                for c in cohorts
+            ]
     else:
         yaxis_labels = cohorts
     # 数据点用 dict 形式，name 字段携带格式化后的百分比，label formatter 用 {b} 显示
@@ -252,6 +261,16 @@ def _heatmap_option(
             "value": [mob_to_idx[int(r[1])], cohort_to_idx[str(r[0])], rate],
             "name": f"{rate*100:.2f}%",
         })
+
+    # grid + label fontSize 按 compact 调
+    grid_cfg = (
+        {"top": 30, "bottom": 60, "left": 70, "right": 20}
+        if compact
+        else {"top": 50, "bottom": 80, "left": 100, "right": 30}
+    )
+    cell_label_fontsize = 7 if compact else 9
+    yaxis_label_fontsize = 9 if compact else 11
+
     return {
         "tooltip": {
             "position": "top",
@@ -260,19 +279,23 @@ def _heatmap_option(
                 "DPD rate: {b}"
             ),
         },
-        "grid": {"top": 50, "bottom": 80, "left": 100, "right": 30},
+        "grid": grid_cfg,
         "xAxis": {
             "type": "category",
             "data": [str(m) for m in mobs],
             "name": "MOB",
             "splitArea": {"show": True},
+            "axisLabel": {"fontSize": 9 if compact else 11},
         },
         "yAxis": {
             "type": "category",
             "data": yaxis_labels,
-            "name": "Cohort (放款金额)",
+            "name": "" if compact else "Cohort (放款金额)",
             "splitArea": {"show": True},
-            "axisLabel": {"fontSize": 11},
+            "axisLabel": {
+                "fontSize": yaxis_label_fontsize,
+                "lineHeight": 12 if compact else 14,
+            },
         },
         "visualMap": {
             "min": 0, "max": 0.10,
@@ -288,7 +311,7 @@ def _heatmap_option(
             "label": {
                 "show": True,
                 "formatter": "{b}",
-                "fontSize": 9,
+                "fontSize": cell_label_fontsize,
             },
             "emphasis": {
                 "itemStyle": {"shadowBlur": 8, "shadowColor": "rgba(0,0,0,0.3)"},
