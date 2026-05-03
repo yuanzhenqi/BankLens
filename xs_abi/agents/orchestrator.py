@@ -243,6 +243,91 @@ def _make_refiner_node(llm: LLMClient):
     return node
 
 
+async def _run_multi_metric_bundle(
+    intent: ParsedIntent,
+    db_path: Path,
+    llm: LLMClient,
+    user_query: str = "",
+) -> tuple[list[dict], str | None, list[str]]:
+    """对 intent.metrics 中每个 metric 单独跑 A 路径（C fallback per-metric）.
+
+    返回 (kpi_bundle entries, first_sql, first_columns).
+    每个成功 entry 形如 {metric, columns, rows, sql, path}.
+    失败 entry 形如 {metric, error}.
+    """
+    from xs_abi.data.metrics import COMPOSERS
+    from xs_abi.data.metrics._builder import UnsupportedDimensions
+
+    bundle: list[dict] = []
+    first_sql: str | None = None
+    first_columns: list[str] = []
+
+    for metric_name in (intent.metrics or []):
+        sub_intent = intent.model_copy(update={"metrics": [metric_name]})
+        a_error: str | None = None
+        sub_sql: str | None = None
+        path: str = "A"
+
+        # A 路径尝试
+        if metric_name in COMPOSERS:
+            try:
+                sub_sql = COMPOSERS[metric_name](sub_intent)
+                path = "A"
+            except UnsupportedDimensions as e:  # noqa: BLE001
+                a_error = str(e)
+                sub_sql = None
+            except Exception as e:  # noqa: BLE001
+                a_error = str(e)
+                sub_sql = None
+        else:
+            a_error = f"未知 metric: {metric_name}"
+
+        # A 失败 → C path（LLM + Validator 沙箱）
+        if sub_sql is None:
+            try:
+                c_sql, _rationale = await compose_c(
+                    sub_intent, user_query or str(intent), llm,
+                )
+                v = validate(c_sql, db_path)
+                if not v.ok:
+                    bundle.append({
+                        "metric": metric_name,
+                        "error": f"A: {a_error}; C: Validator 拒 ({v.error})",
+                    })
+                    continue
+                sub_sql = v.sql
+                path = "C"
+            except Exception as e:  # noqa: BLE001
+                bundle.append({
+                    "metric": metric_name,
+                    "error": f"A: {a_error}; C 失败: {e}",
+                })
+                continue
+
+        # 执行 SQL
+        try:
+            with duckdb.connect(str(db_path), read_only=True) as con:
+                df = con.execute(sub_sql).fetchdf()
+            for col in df.columns:
+                if pd.api.types.is_datetime64_any_dtype(df[col]):
+                    df[col] = df[col].dt.strftime("%Y-%m-%d")
+            cols = list(df.columns)
+            bundle.append({
+                "metric": metric_name,
+                "columns": cols,
+                "rows": df.values.tolist(),
+                "sql": sub_sql,
+                "path": path,
+            })
+            if first_sql is None:
+                first_sql = sub_sql
+                first_columns = cols
+        except Exception as e:  # noqa: BLE001
+            bundle.append({"metric": metric_name, "error": f"DuckDB 执行失败: {e}"})
+
+    return bundle, first_sql, first_columns
+
+
 def _make_executor_node(db_path: Path, llm: LLMClient):
     async def node(state: QueryState) -> QueryState:
         if state.execution_error:
@@ -252,67 +337,10 @@ def _make_executor_node(db_path: Path, llm: LLMClient):
 
         # Phase 4e: 多 metric → 并行执行 + bundle 输出（A→C fallback per metric）
         if len(metrics) > 1:
-            from xs_abi.data.metrics import COMPOSERS
-            from xs_abi.data.metrics._builder import UnsupportedDimensions
             t0 = time.time()
-            bundle: list[dict] = []
-            for metric_name in metrics:
-                sub_intent = intent.model_copy(update={"metrics": [metric_name]})
-                # A path 尝试
-                a_error: str | None = None
-                sub_sql: str | None = None
-                path: str = "A"
-                if metric_name in COMPOSERS:
-                    try:
-                        sub_sql = COMPOSERS[metric_name](sub_intent)
-                        path = "A"
-                    except UnsupportedDimensions as e:  # noqa: BLE001
-                        a_error = str(e)
-                        sub_sql = None
-                    except Exception as e:  # noqa: BLE001
-                        a_error = str(e)
-                        sub_sql = None
-                else:
-                    a_error = f"未知 metric: {metric_name}"
-
-                # A 失败 → 尝试 C path（LLM + Validator 沙箱）
-                if sub_sql is None:
-                    try:
-                        c_sql, _rationale = await compose_c(
-                            sub_intent, state.user_query, llm,
-                        )
-                        v = validate(c_sql, db_path)
-                        if not v.ok:
-                            bundle.append({
-                                "metric": metric_name,
-                                "error": f"A: {a_error}; C: Validator 拒 ({v.error})",
-                            })
-                            continue
-                        sub_sql = v.sql
-                        path = "C"
-                    except Exception as e:  # noqa: BLE001
-                        bundle.append({
-                            "metric": metric_name,
-                            "error": f"A: {a_error}; C 失败: {e}",
-                        })
-                        continue
-
-                # 执行 SQL
-                try:
-                    with duckdb.connect(str(db_path), read_only=True) as con:
-                        df = con.execute(sub_sql).fetchdf()
-                    for col in df.columns:
-                        if pd.api.types.is_datetime64_any_dtype(df[col]):
-                            df[col] = df[col].dt.strftime("%Y-%m-%d")
-                    bundle.append({
-                        "metric": metric_name,
-                        "columns": list(df.columns),
-                        "rows": df.values.tolist(),
-                        "sql": sub_sql,
-                        "path": path,
-                    })
-                except Exception as e:  # noqa: BLE001
-                    bundle.append({"metric": metric_name, "error": f"DuckDB 执行失败: {e}"})
+            bundle, _first_sql, _first_cols = await _run_multi_metric_bundle(
+                intent, db_path, llm, user_query=state.user_query,
+            )
             duration = int((time.time() - t0) * 1000)
             state.kpi_bundle = bundle
             # 兼容现有 state：第一个成功 metric 当主结果（下游 result_view / final_result）
@@ -566,13 +594,55 @@ async def run_with_intent(
 
     A 路径（metric 在 COMPOSERS 中）不调用 LLM。
     """
+    t_start = time.time()
+    metrics = intent.metrics or []
+
+    # === Multi-metric KPI bundle path ===
+    if len(metrics) > 1:
+        bundle, first_sql, first_cols = await _run_multi_metric_bundle(
+            intent, db_path, llm, user_query=nl_query_label,
+        )
+        first_entry = next((e for e in bundle if "error" not in e), None)
+        if first_entry is None:
+            err = "; ".join(e.get("error", "?") for e in bundle if "error" in e)
+            yield StateUpdate(kind="error", payload=f"multi-metric bundle 全部失败: {err}")
+            return
+        n_ok = sum(1 for e in bundle if "error" not in e)
+        n_c = sum(1 for e in bundle if e.get("path") == "C")
+        yield StateUpdate(
+            kind="agent_completed",
+            agent="Executor",
+            payload=AppAgentStep(
+                name="Executor",
+                duration_ms=int((time.time() - t_start) * 1000),
+                status="success",
+                summary=f"bundle {n_ok}/{len(bundle)} metric 成功 (C 路径 fallback: {n_c})",
+                detail={"metrics": metrics},
+            ),
+        )
+        yield StateUpdate(
+            kind="final_result",
+            payload=QueryResult(
+                metric=first_entry["metric"],
+                path=first_entry.get("path", "A"),
+                certified=(first_entry.get("path", "A") == "A"),
+                columns=first_entry["columns"],
+                rows=first_entry["rows"],
+                sql=first_entry["sql"],
+                chart_type="line",  # KPI bundle 视图自己管渲染，不走 viz_picker
+                duration_ms=int((time.time() - t_start) * 1000),
+                kpi_bundle=bundle,
+                parsed_intent=intent.model_dump() if intent else None,
+            ),
+        )
+        return
+
+    # === Single-metric path（原有逻辑）===
     from xs_abi.data.metrics import COMPOSERS
     from xs_abi.data.metrics._builder import UnsupportedDimensions
 
-    t_start = time.time()
-
     # ---- SQL Compose ----
-    metric_name = (intent.metrics or [None])[0]
+    metric_name = (metrics or [None])[0]
     sql: str | None = None
     compose_path: Literal["A", "C"] = "A"
     compose_error: str | None = None
