@@ -1,6 +1,8 @@
 """结果区右上角 action buttons — ⭐收藏 / 📤导出 / 📋复制 SQL."""
 from __future__ import annotations
 
+import csv
+import io
 from typing import Any
 
 from nicegui import ui
@@ -10,18 +12,18 @@ from xs_abi.app.theme import COLORS
 
 
 def action_buttons(state: Any) -> None:
-    """渲染 4 个 action 按钮."""
+    """渲染 ⭐ 📤 📋 三个 action 按钮."""
     with ui.row().classes("items-center gap-1"):
         ui.button("⭐", on_click=lambda: _open_favorite_dialog(state)) \
             .props("flat dense").tooltip("收藏此查询")
-        ui.button("📤", on_click=lambda: ui.notify("CSV 导出 M5 实施", type="info")) \
+        ui.button("📤", on_click=lambda: _export_csv(state)) \
             .props("flat dense").tooltip("导出 CSV")
-        ui.button("📋", on_click=lambda: ui.notify("复制 SQL M5 实施", type="info")) \
+        ui.button("📋", on_click=lambda: _copy_sql(state)) \
             .props("flat dense").tooltip("复制 SQL")
 
 
 def _open_favorite_dialog(state: Any) -> None:
-    """弹出 dialog 让用户给收藏起名."""
+    """收藏 dialog（M2 已实现，保留）."""
     if not getattr(state, "result", None):
         ui.notify("没有结果可收藏", type="warning")
         return
@@ -41,7 +43,6 @@ def _open_favorite_dialog(state: Any) -> None:
             ui.button("取消", on_click=dialog.close).props("flat")
 
             def _save():
-                # state.result.parsed_intent 不一定存在；回退到 state.parsed_intent
                 pi = getattr(result, "parsed_intent", None) or getattr(state, "parsed_intent", None)
                 pi_dict = pi.model_dump() if hasattr(pi, "model_dump") else (pi or {})
                 metric_name = result.metric or (
@@ -62,3 +63,36 @@ def _open_favorite_dialog(state: Any) -> None:
             ui.button("保存", on_click=_save).props("color=primary")
 
     dialog.open()
+
+
+def _export_csv(state: Any) -> None:
+    """把 result.columns + result.rows 导出为 CSV，触发浏览器下载."""
+    if not getattr(state, "result", None):
+        ui.notify("没有结果可导出", type="warning")
+        return
+    result = state.result
+    if not result.columns or not result.rows:
+        ui.notify("结果为空", type="warning")
+        return
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(result.columns)
+    for row in result.rows:
+        writer.writerow(row)
+
+    fname = f"xs_abi_{result.metric or 'result'}.csv"
+    ui.download(buf.getvalue().encode("utf-8-sig"), fname)  # utf-8-sig 让 Excel 识别中文
+    ui.notify(f"已导出 {fname}", type="positive")
+
+
+def _copy_sql(state: Any) -> None:
+    """复制 SQL 到剪贴板（用 NiceGUI ui.run_javascript）."""
+    if not getattr(state, "result", None) or not state.result.sql:
+        ui.notify("没有 SQL 可复制", type="warning")
+        return
+    sql = state.result.sql.replace("`", r"\`").replace("\\", "\\\\")  # JS 转义
+    ui.run_javascript(
+        f"navigator.clipboard.writeText(`{sql}`)"
+    )
+    ui.notify("✓ SQL 已复制到剪贴板", type="positive")

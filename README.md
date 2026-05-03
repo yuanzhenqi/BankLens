@@ -1,15 +1,16 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-05-02）：** Phase 4g 完成（决策域全链路：反欺诈 + 拒绝原因 + 授信规则 + 客户评级 + 多模型 + 元数据字典）。
+> **当前进度（2026-05-02）：** Phase 4h 完成（UI 重排 + 上下文式二次筛选 + 收藏功能）。
 >
 > Phase 1-4c ✓（语义层 / 前端 / LLM / Validator / 语义库扩充）
 > Phase 4d ✓ Vintage 矩阵
 > Phase 4e ✓ 演示打磨
 > Phase 4f ✓ 语义底表库（6 dwm wide tables + 13 新 metric）
-> **Phase 4g ✓ 决策域全链路（9 表 + 11 metric + 多模型支持）**
-> Phase 4h ⏳ Benchmark 30 题 + Golden SQL 库
+> Phase 4g ✓ 决策域全链路（9 表 + 11 metric + 多模型支持）
+> **Phase 4h ✓ UI 重排 + 二次筛选 + 收藏（3 件演示型）**
+> Phase 4i ⏳ Benchmark 30 题 + Golden SQL 库
 
-**Phase 4g 概要**：补全风控决策域 — 加 dim_reject_reason + dwd_reject_reason + dwd_fraud_detection + dim_fraud_type + dim_credit_rule + dim_rating_grade + dwd_customer_rating + dim_drawdown_rule + dim_feature_variable + dim_model（9 张表）；新增 11 个 metric（fraud_block_rate / reject_reason_count / customer_rating_distribution / model_decision_share 等）；scores.py 改造支持多模型版本（model_v2 主力 90% + model_v3 灰度 10%）；2 张 dwm 宽表扩展（dwm_application +6 列、dwm_credit_line +1 列）。语义层 6 域 32 metric → 6 域 43 metric；测试 426 → ~470；verify 79 → ~85。
+**Phase 4h 概要**：(1) 表格美化 — AG-Grid emerald 主题 + 斑马纹 + hover + 数值格式化（rate/amount/count/date 自动识别）+ 最值高亮；(2) 上下文式二次筛选 — 结果顶部按 metric 自动出 contextual 控件栏（D1/D7/D30 阈值切换、5/7 段、产品过滤、维度切换、时间粒度），点击直接走 `run_with_intent` 短路（0 LLM 调用，300ms 出图）；(3) 收藏 — NiceGUI app.storage.user 持久化，左 sidebar ⭐ 段最近 10 个，可点击重放、× 删除；(4) 长尾"继续问"输入框作 LLM 兜底（带 previous_intent 上下文）；(5) ⭐收藏 / 📤CSV 导出 / 📋复制 SQL 三个 action button 整合在 tab 容器右侧。
 
 ## 快速开始
 
