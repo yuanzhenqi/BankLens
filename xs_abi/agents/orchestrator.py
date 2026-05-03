@@ -9,6 +9,8 @@
                                        ├─ ok → Executor → VizPicker → END
                                        └─ fail (refine_count>=1) → END(error)
   Executor 失败 → 跳过 VizPicker，走 ERROR 出口
+
+Phase 4h: run_with_intent() — 跳过 Planner+EntityLinker，直接 SQL compose → execute → viz.
 """
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ from xs_abi.agents.entity_linker import link_entities
 from xs_abi.agents.planner import plan
 from xs_abi.agents.refiner import refine
 from xs_abi.agents.sql_composer import compose_a, compose_c
-from xs_abi.agents.state import AgentStep, QueryState
+from xs_abi.agents.state import AgentStep, ParsedIntent, QueryState
 from xs_abi.agents.validator import validate
 from xs_abi.agents.viz_picker import pick_viz
 from xs_abi.app.api import AgentStep as AppAgentStep
@@ -474,5 +476,165 @@ async def run_graph(
             chart_type=last_state.chart_type or "table",
             duration_ms=sum(s.duration_ms for s in last_state.agent_trace),
             kpi_bundle=last_state.kpi_bundle,
+        ),
+    )
+
+
+# ============== Phase 4h: Quick Action 入口 ==============
+
+async def run_with_intent(
+    intent: ParsedIntent,
+    nl_query_label: str,
+    db_path: Path,
+    llm: LLMClient,
+) -> AsyncIterator[StateUpdate]:
+    """跳过 planner+entity_linker，直接 SQL compose → execute → viz.
+
+    用于"上下文式控件"场景：用户点击 D7→D30 切换按钮，
+    intent 已经在前端拼好（替换了 metric），无需再走 NL 解析。
+
+    nl_query_label: 仅用于显示（如 "[控件] 各产品 D30 首逾率"），不参与解析。
+
+    A 路径（metric 在 COMPOSERS 中）不调用 LLM。
+    """
+    from xs_abi.data.metrics import COMPOSERS
+    from xs_abi.data.metrics._builder import UnsupportedDimensions
+
+    t_start = time.time()
+
+    # ---- SQL Compose ----
+    metric_name = (intent.metrics or [None])[0]
+    sql: str | None = None
+    compose_path: Literal["A", "C"] = "A"
+    compose_error: str | None = None
+
+    if metric_name and metric_name in COMPOSERS:
+        try:
+            sql = COMPOSERS[metric_name](intent)
+            compose_path = "A"
+        except UnsupportedDimensions as e:
+            # 降级 C 路径
+            compose_path = "C"
+            compose_error = str(e)
+            sql = None
+        except Exception as e:  # noqa: BLE001
+            compose_path = "C"
+            compose_error = str(e)
+            sql = None
+    else:
+        compose_path = "C"
+        compose_error = f"metric '{metric_name}' not in COMPOSERS"
+
+    if sql is None:
+        # C 路径 — LLM 生成
+        try:
+            sql, _rationale = await compose_c(intent, nl_query_label, llm)
+        except Exception as e:  # noqa: BLE001
+            yield StateUpdate(
+                kind="error",
+                payload=f"SQL Composer (C path) failed: {e}",
+            )
+            return
+
+    yield StateUpdate(
+        kind="agent_completed",
+        agent="SQL Composer",
+        payload=AppAgentStep(
+            name="SQL Composer",
+            duration_ms=int((time.time() - t_start) * 1000),
+            status="success",
+            summary=f"{'A' if compose_path == 'A' else 'C'} 路径 · {metric_name or 'unknown'}",
+            detail={"sql": sql, "path": compose_path, "degraded": compose_error is not None},
+        ),
+    )
+
+    # ---- Validate (C 路径才需要) ----
+    if compose_path == "C":
+        t_val = time.time()
+        vresult = validate(sql, db_path)
+        if not vresult.ok:
+            # 不重试（run_with_intent 不走 refiner）
+            yield StateUpdate(
+                kind="error",
+                payload=f"Validator rejected SQL: {vresult.error}",
+            )
+            return
+        sql = vresult.sql  # 可能注入 LIMIT
+        yield StateUpdate(
+            kind="agent_completed",
+            agent="Validator",
+            payload=AppAgentStep(
+                name="Validator",
+                duration_ms=int((time.time() - t_val) * 1000),
+                status="success",
+                summary="✓ 5 项校验通过",
+                detail={"sql": sql},
+            ),
+        )
+
+    # ---- Execute ----
+    t_exec = time.time()
+    try:
+        with duckdb.connect(str(db_path), read_only=True) as con:
+            df = con.execute(sql).fetchdf()
+        for col in df.columns:
+            if pd.api.types.is_datetime64_any_dtype(df[col]):
+                df[col] = df[col].dt.strftime("%Y-%m-%d")
+        columns = list(df.columns)
+        rows = df.values.tolist()
+    except Exception as e:  # noqa: BLE001
+        yield StateUpdate(kind="error", payload=f"DuckDB error: {e}")
+        return
+
+    exec_ms = int((time.time() - t_exec) * 1000)
+    yield StateUpdate(
+        kind="agent_completed",
+        agent="Executor",
+        payload=AppAgentStep(
+            name="Executor",
+            duration_ms=exec_ms,
+            status="success",
+            summary=f"{len(rows)} 行",
+            detail={},
+        ),
+    )
+
+    # ---- Viz Picker ----
+    t_viz = time.time()
+    try:
+        result = pick_viz(columns, rows, nl_query_label, llm=llm, intent=intent)
+        if asyncio.iscoroutine(result):
+            chart_type, option = await result
+        else:
+            chart_type, option = result
+    except Exception as e:  # noqa: BLE001
+        yield StateUpdate(kind="error", payload=f"Viz Picker failed: {e}")
+        return
+
+    total_ms = int((time.time() - t_start) * 1000)
+    yield StateUpdate(
+        kind="agent_completed",
+        agent="Viz Picker",
+        payload=AppAgentStep(
+            name="Viz Picker",
+            duration_ms=int((time.time() - t_viz) * 1000),
+            status="success",
+            summary=f"自动选型 → {chart_type}",
+            detail={},
+        ),
+    )
+
+    yield StateUpdate(
+        kind="final_result",
+        payload=QueryResult(
+            metric=metric_name or "unknown",
+            path=compose_path,
+            certified=(compose_path == "A"),
+            columns=columns,
+            rows=rows,
+            sql=sql,
+            chart_type=chart_type,
+            duration_ms=total_ms,
+            kpi_bundle=None,
         ),
     )
