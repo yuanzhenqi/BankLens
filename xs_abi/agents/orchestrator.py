@@ -38,11 +38,11 @@ from xs_abi.llm.vector_store import VectorStore
 
 # ============== 节点函数 ==============
 
-def _make_planner_node(llm: LLMClient):
+def _make_planner_node(llm: LLMClient, previous_intent: ParsedIntent | None = None):
     async def node(state: QueryState) -> QueryState:
         t0 = time.time()
         try:
-            intent = await plan(state.user_query, llm)
+            intent = await plan(state.user_query, llm, previous_intent=previous_intent)
             duration = int((time.time() - t0) * 1000)
             state.parsed_intent = intent
             state.agent_trace.append(AgentStep(
@@ -361,9 +361,14 @@ def _route_after_executor(state: QueryState) -> Literal["viz", "end_error"]:
 
 # ============== Graph 构造 ==============
 
-def build_graph(llm: LLMClient, vector_store: VectorStore, db_path: Path):
+def build_graph(
+    llm: LLMClient,
+    vector_store: VectorStore,
+    db_path: Path,
+    previous_intent: ParsedIntent | None = None,
+):
     g = StateGraph(QueryState)
-    g.add_node("planner", _make_planner_node(llm))
+    g.add_node("planner", _make_planner_node(llm, previous_intent=previous_intent))
     g.add_node("entity_linker", _make_entity_linker_node(llm, vector_store))
     g.add_node("composer", _make_composer_node(llm))
     g.add_node("validator", _make_validator_node(db_path))
@@ -401,6 +406,7 @@ async def run_graph(
     db_path: Path,
     llm: LLMClient | None = None,
     vector_store: VectorStore | None = None,
+    previous_intent: ParsedIntent | None = None,
 ) -> AsyncIterator[StateUpdate]:
     if llm is None:
         from xs_abi.llm.base import get_llm_client
@@ -409,7 +415,10 @@ async def run_graph(
         from xs_abi.llm.vector_store import VectorStore as _VS
         vector_store = _VS(persist_dir=Path("data/chroma"))
 
-    graph = build_graph(llm=llm, vector_store=vector_store, db_path=db_path)
+    graph = build_graph(
+        llm=llm, vector_store=vector_store, db_path=db_path,
+        previous_intent=previous_intent,
+    )
     initial = QueryState(user_query=query)
 
     name_map = {

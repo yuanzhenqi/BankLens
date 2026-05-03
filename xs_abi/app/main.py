@@ -8,8 +8,17 @@ from pathlib import Path
 from nicegui import app, ui
 
 from xs_abi.app.api import StateUpdate, run_query
+from xs_abi.semantic.loader import load_directory
 
 logger = logging.getLogger(__name__)
+
+# Phase 4h M4: 启动时加载 semantic layer（全局一次性，供 quick_action_bar 使用）
+_SEMANTIC_LAYER = None
+try:
+    _SEMANTIC_LAYER = load_directory(Path("semantic/models"))
+except Exception as _e:  # noqa: BLE001
+    logger.warning("[main] semantic layer load failed: %s", _e)
+
 from xs_abi.app.components.empty_state import empty_state
 from xs_abi.app.components.result_view import result_view
 from xs_abi.app.components.sidebar_left import sidebar_left
@@ -48,6 +57,9 @@ def _build_page() -> None:
     state = AppState()
     db_path = Path("duckdb/xs_abi.duckdb")
 
+    # Phase 4h M4: 注入 semantic layer（只读共享，无跨用户 mutable 状态）
+    state.semantic_layer = _SEMANTIC_LAYER
+
     async def handle_submit(query: str) -> None:
         state.start_query(query)
         _refresh()
@@ -65,6 +77,58 @@ def _build_page() -> None:
 
     def on_submit(query: str) -> None:
         asyncio.create_task(handle_submit(query))
+
+    # Phase 4h M4: quick action 回调 — 用已知 intent 短路走 run_with_intent
+    async def _run_quick_action(intent, label: str) -> None:
+        from xs_abi.agents.orchestrator import run_with_intent
+        from xs_abi.app.api import _get_llm_client
+
+        state.current_query = f"[控件] {label}"
+        state.is_loading = True
+        state.error_message = None
+        state.parsed_intent = intent
+        _refresh()
+        llm = _get_llm_client()
+        async for update in run_with_intent(intent, label, db_path, llm):
+            if update.kind == "agent_completed":
+                state.append_agent_step(update.payload)
+                _refresh()
+            elif update.kind == "final_result":
+                state.finish_query(update.payload)
+                _refresh()
+            elif update.kind == "error":
+                state.fail_query(str(update.payload))
+                _refresh()
+                break
+
+    state.on_quick_action = _run_quick_action
+
+    # Phase 4h M4: 长尾"继续问"回调 — 带 previous_intent 上下文重走 planner
+    async def _trigger_with_context(new_query: str) -> None:
+        from xs_abi.agents.orchestrator import run_graph
+        from xs_abi.app.api import _get_llm_client, _get_vector_store
+
+        prev_intent = state.parsed_intent
+        state.start_query(new_query)
+        _refresh()
+        llm = _get_llm_client()
+        store = _get_vector_store()
+        async for update in run_graph(
+            new_query, db_path=db_path, llm=llm, vector_store=store,
+            previous_intent=prev_intent,
+        ):
+            if update.kind == "agent_completed":
+                state.append_agent_step(update.payload)
+                _refresh()
+            elif update.kind == "final_result":
+                state.finish_query(update.payload)
+                _refresh()
+            elif update.kind == "error":
+                state.fail_query(str(update.payload))
+                _refresh()
+                break
+
+    state.trigger_query_with_context = _trigger_with_context
 
     main_container = ui.row().classes("w-screen h-screen gap-0").style(
         f"background: {COLORS['bg']}; overflow: hidden;"

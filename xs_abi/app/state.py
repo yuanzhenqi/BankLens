@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 from xs_abi.app.api import AgentStep, QueryResult
 
@@ -19,6 +19,12 @@ class AppState:
     is_loading: bool = False
     expanded_step: Optional[str] = None  # 当前展开的 agent step name
     error_message: Optional[str] = None  # Phase 4b: 失败原因（None=无失败）
+
+    # Phase 4h M4: Quick Action + multi-turn
+    semantic_layer: Any = None           # SemanticLayer 实例（main.py 启动时注入）
+    parsed_intent: Any = None            # 当前 ParsedIntent（用于 quick action 派生）
+    on_quick_action: Any = None          # 异步回调 (intent, label) -> None
+    trigger_query_with_context: Any = None  # 异步回调 (new_query: str) -> None（长尾兜底）
 
     def start_query(self, query: str) -> None:
         self.current_query = query

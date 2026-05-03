@@ -10,6 +10,30 @@ from xs_abi.app.state import AppState
 from xs_abi.app.theme import COLORS
 
 
+def _render_follow_up_input(state: AppState) -> None:
+    """底部小输入框 — LLM 兜底（multi-turn 长尾）."""
+    with ui.row().classes("w-full items-center gap-2 p-2 border-t").style(
+        f"background: {COLORS['bg']}"
+    ):
+        ui.icon("chat").style(f"color:{COLORS['text_dim']}")
+        inp = ui.input(
+            placeholder="继续问...（如 '看下这群客户的 vintage'）",
+        ).classes("flex-1").props("dense outlined").style("font-size:13px")
+
+        async def _on_send():
+            if not inp.value:
+                return
+            new_query = inp.value
+            inp.value = ""
+            if hasattr(state, "trigger_query_with_context") and state.trigger_query_with_context:
+                await state.trigger_query_with_context(new_query)
+            else:
+                ui.notify(f"长尾兜底未接通: {new_query}", type="info")
+
+        inp.on("keydown.enter", _on_send)
+        ui.button("发送", on_click=_on_send).props("color=primary dense flat")
+
+
 def result_view(state: AppState) -> None:
     """渲染主区结果（仅在 state.result 存在时调用）."""
     result = state.result
@@ -130,6 +154,32 @@ def result_view(state: AppState) -> None:
             result_sql(result)
         return
 
+    # Phase 4h M4: contextual 控件栏（query header 之后、tab 容器之上）
+    layer = getattr(state, "semantic_layer", None)
+    if layer:
+        from xs_abi.agents.state import ParsedIntent
+        from xs_abi.app.components.quick_action_bar import quick_action_bar
+
+        # 从 result 中恢复 parsed_intent（如果 state 上还没有）
+        if state.parsed_intent is None:
+            raw = getattr(result, "parsed_intent", None)
+            if isinstance(raw, dict):
+                try:
+                    state.parsed_intent = ParsedIntent(**raw)
+                except Exception:  # noqa: BLE001
+                    pass
+            elif isinstance(raw, ParsedIntent):
+                state.parsed_intent = raw
+
+        async def _on_apply(action) -> None:
+            """点击控件 → 用新 intent 直接重跑（run_with_intent 短路）."""
+            if hasattr(state, "on_quick_action") and state.on_quick_action:
+                await state.on_quick_action(action.intent, action.label)
+            else:
+                ui.notify(f"未连接到 orchestrator: {action.label}", type="warning")
+
+        quick_action_bar(state, layer, _on_apply)
+
     # Tab 切换 + action buttons（Phase 4h M1）
     with ui.row().classes("w-full items-center gap-2 px-4 border-b").style(
         f"background: {COLORS['surface_2']};"
@@ -149,3 +199,6 @@ def result_view(state: AppState) -> None:
             result_chart(result)
         with ui.tab_panel(tab_sql):
             result_sql(result)
+
+    # Phase 4h M4: 底部长尾"继续问"输入框
+    _render_follow_up_input(state)

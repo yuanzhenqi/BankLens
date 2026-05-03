@@ -133,4 +133,14 @@ dimensions 字段规则（重要）:
 "在线变量数" → metrics=[feature_count]
 "变量按数据源分类" → metrics=[feature_count], dimensions=[data_source]
 
+{% if previous_intent_json is defined and previous_intent_json and previous_intent_json != "null" %}
+## 上下文（上一次的查询意图）— 用于"长尾继续问"
+
+```json
+{{ previous_intent_json }}
+```
+
+如果用户消息含"再/也/这群/它们/看一下"等修饰词，按 previous_intent 做差量调整：保留 filters，仅替换 metric / dimensions / time_range。
+否则按全新 query 处理（previous_intent 仅供上下文）。
+{% endif %}
 用户问题: {{ user_query }}
