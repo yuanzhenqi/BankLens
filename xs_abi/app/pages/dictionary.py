@@ -205,44 +205,48 @@ def _render_data_sources_panel(target_table: str | None = None) -> None:
     # 默认选中：query string 给的，或 dwm 第一个
     initial = by_name.get(target_table) if target_table else (dwm[0] if dwm else None)
 
-    # 用一个可变容器来 swap 详情面板
-    detail_container = ui.column().classes("flex-1 p-6")
-
-    def show_table(t: DataSourceTable) -> None:
-        detail_container.clear()
-        with detail_container:
-            _render_table_detail(t)
-
-    with ui.row().classes("w-full"):
+    with ui.row().classes("w-full").style("min-height: 80vh; gap: 0;"):
         # 左树
-        with ui.column().classes("w-72 p-2 gap-2 overflow-auto").style(
-            f"border-right: 1px solid {COLORS['border']}; height: calc(100vh - 120px);"
+        with ui.column().classes("p-4 border-r overflow-auto").style(
+            f"width: 280px; min-width: 280px; height: 80vh; "
+            f"background: {COLORS['bg_alt']};"
         ):
             ui.input("搜索表...").classes("w-full mb-2").props("dense outlined")
 
             ui.label(f"📊 DWM 宽表 ({len(dwm)})").style(
-                f"font-weight: bold; color: {COLORS['text']}; margin-top: 8px;"
+                f"font-weight:700;color:{COLORS['text']};margin-top:8px;font-size:12px"
             )
             for t in dwm:
                 ui.button(
                     t.name,
                     on_click=lambda tt=t: show_table(tt),
-                ).props("flat dense no-caps align=left").classes(
-                    "w-full justify-start"
-                ).style("font-family: monospace; font-size: 12px;")
+                ).props("flat dense").classes("w-full").style(
+                    "font-family:monospace;font-size:12px;"
+                    "justify-content:flex-start;text-align:left"
+                )
 
             ui.label(f"📦 原始表 ({len(raw)})").style(
-                f"font-weight: bold; color: {COLORS['text']}; margin-top: 16px;"
+                f"font-weight:700;color:{COLORS['text']};margin-top:16px;font-size:12px"
             )
             for t in raw:
                 ui.button(
                     t.name,
                     on_click=lambda tt=t: show_table(tt),
-                ).props("flat dense no-caps align=left").classes(
-                    "w-full justify-start"
-                ).style("font-family: monospace; font-size: 12px;")
+                ).props("flat dense").classes("w-full").style(
+                    "font-family:monospace;font-size:12px;"
+                    "justify-content:flex-start;text-align:left"
+                )
 
-        # 右详情
+        # 右详情容器（在 row 内创建 — 修 P4l T2 的布局 bug）
+        detail_container = ui.column().classes("flex-1 p-6 overflow-auto").style(
+            "min-width: 0;"  # critical for flex children
+        )
+
+        def show_table(t: DataSourceTable) -> None:
+            detail_container.clear()
+            with detail_container:
+                _render_table_detail(t)
+
         with detail_container:
             if initial:
                 _render_table_detail(initial)
@@ -321,3 +325,62 @@ def _render_table_detail(table: DataSourceTable) -> None:
         "domLayout": "autoHeight",
         "rowClassRules": {"ag-row-zebra": "node.rowIndex % 2 === 1"},
     }).classes("w-full ag-theme-quartz-emerald")
+
+    # === 数据预览段 ===
+    ui.separator().classes("mt-6 mb-3")
+    ui.label("📋 数据预览 (Top 50)").style(
+        f"font-size:14px;font-weight:700;color:{COLORS['text']};margin-bottom:8px"
+    )
+    _render_table_preview(table.name, max_rows=50)
+
+
+def _render_table_preview(table_name: str, max_rows: int = 50) -> None:
+    """跑 SELECT * FROM <table> LIMIT N 渲染 aggrid (emerald)."""
+    import re
+    import duckdb
+    from pathlib import Path
+    from xs_abi.app.components.result_table import build_aggrid_config
+
+    db_path = Path("duckdb/xs_abi.duckdb")
+    if not db_path.exists():
+        ui.label("（DB 未构建，无数据可预览）").style(
+            f"color:{COLORS['text_dim']};font-style:italic"
+        )
+        return
+
+    # SQL 注入防护：table_name 必须是合法标识符
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table_name):
+        ui.label(f"（非法表名: {table_name}）").style(
+            f"color:{COLORS.get('warning', '#f59e0b')}"
+        )
+        return
+
+    try:
+        con = duckdb.connect(str(db_path), read_only=True)
+        df = con.execute(f"SELECT * FROM {table_name} LIMIT {int(max_rows)}").fetchdf()
+        con.close()
+        # datetime 列序列化
+        for col in df.columns:
+            if hasattr(df[col].dtype, "kind") and df[col].dtype.kind == "M":
+                df[col] = df[col].dt.strftime("%Y-%m-%d")
+    except Exception as e:  # noqa: BLE001
+        ui.label(f"（预览失败：{e}）").style(
+            f"color:{COLORS.get('warning', '#f59e0b')};font-size:12px"
+        )
+        return
+
+    if df.empty:
+        ui.label("（表为空）").style(
+            f"color:{COLORS['text_dim']};font-style:italic"
+        )
+        return
+
+    cols = list(df.columns)
+    rows_data = [list(r) for r in df.itertuples(index=False)]
+
+    cfg = build_aggrid_config(cols, rows_data)
+    cfg["domLayout"] = "normal"  # 固定高度
+    ui.label(f"显示前 {len(rows_data)} 行").style(
+        f"font-size:11px;color:{COLORS['text_dim']};margin-bottom:6px"
+    )
+    ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 400px;")

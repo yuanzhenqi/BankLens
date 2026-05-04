@@ -1,4 +1,4 @@
-"""左侧栏：底表库 + 收藏 + 对话历史 + 输入框."""
+"""左侧栏：A 路径治理指标 + 收藏 + 对话历史 + 输入框."""
 from __future__ import annotations
 
 from typing import Callable
@@ -25,8 +25,8 @@ def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
             )
         )
 
-        # 底表库
-        _render_data_sources_tree(state)
+        # A 路径治理指标树
+        _render_a_path_metrics_tree(state, on_submit)
 
         # 收藏段
         _render_favorites_section(state, on_submit)
@@ -108,76 +108,60 @@ def _delete_fav(state: AppState, fav) -> None:
         state.refresh()
 
 
-def _render_data_sources_tree(state) -> None:
-    """渲染底表库浏览 — dwm 优先展开 + raw 折叠."""
-    from xs_abi.app.services.data_sources import get_data_sources
+def _render_a_path_metrics_tree(state, on_submit) -> None:
+    """渲染 A 路径治理指标列表（按域分组，仅 certified=True）.
 
-    ui.label("📦 数据底座").style(
+    点击指标 label → 一键查询（on_submit 触发完整 NL2SQL 流程）.
+    """
+    from pathlib import Path
+    from xs_abi.semantic.loader import load_directory
+    from xs_abi.data.metrics import COMPOSERS
+
+    ui.label("📊 治理指标").style(
         f"font-size:13px;font-weight:700;color:{COLORS['text_dim']};margin-top:12px"
     )
 
     try:
-        tables = get_data_sources()
+        layer = load_directory(Path("semantic/models"))
     except Exception as e:  # noqa: BLE001
-        ui.label(f"（数据底座加载失败：{e}）").style(
+        ui.label(f"（加载失败：{e}）").style(
             f"font-size:11px;color:{COLORS['text_dim']};font-style:italic"
         )
         return
 
-    dwm = [t for t in tables if t.layer == "dwm"]
-    raw = [t for t in tables if t.layer == "raw"]
+    # 域 label 中文映射
+    DOMAIN_LABELS = {
+        "asset_quality": "资产质量",
+        "credit_application": "审批/风控",
+        "collection": "催收",
+        "customer": "客户",
+        "vintage": "Vintage 矩阵",
+        "product": "产品",
+    }
 
-    # DWM 段（默认展开）
-    with ui.expansion(f"DWM 宽表 ({len(dwm)})", icon="layers", value=True).classes("w-full"):
-        for t in dwm:
-            _render_table_card(t)
+    composers_set = set(COMPOSERS.keys())
 
-    # Raw 段（默认折叠）
-    with ui.expansion(f"原始表 ({len(raw)})", icon="table_chart", value=False).classes("w-full"):
-        for t in raw:
-            _render_table_card(t)
-
-
-def _render_table_card(table) -> None:
-    """单张表的 inline 卡 — 点击展开字段."""
-    with ui.expansion(table.name, icon="storage").classes("w-full"):
-        if table.description:
-            ui.label(table.description).style(
-                f"color:{COLORS['text_dim']};font-size:11px;padding:4px 8px"
-            )
-        # 字段列表 — ≤10 全显，超出折叠为提示
-        fields = table.fields
-        if not fields:
-            ui.label("（无字段元数据）").style(
-                f"color:{COLORS['text_dim']};font-size:11px;font-style:italic;padding:4px 8px"
-            )
-        else:
-            visible = fields[:10] if len(fields) > 10 else fields
-            for f in visible:
-                _render_field_row(f)
-            if len(fields) > 10:
-                ui.label(f"... 还有 {len(fields)-10} 个字段（点 📚 进字典查看全部）").style(
-                    f"color:{COLORS['text_dim']};font-size:11px;font-style:italic;padding:4px 8px"
+    for d in layer.domains:
+        # 只展示该域内 certified + 在 COMPOSERS 里的（确认 A 路径覆盖）
+        a_metrics = [
+            m for m in d.metrics
+            if m.certified and m.name in composers_set
+        ]
+        if not a_metrics:
+            continue
+        domain_label = DOMAIN_LABELS.get(d.domain, d.domain)
+        with ui.expansion(
+            f"{domain_label} ({len(a_metrics)})",
+            icon="folder", value=False,
+        ).classes("w-full"):
+            for m in a_metrics:
+                # 一键查询按钮
+                btn = ui.button(
+                    m.label or m.name,
+                    on_click=lambda label=(m.label or m.name): on_submit(label),
+                ).props("flat dense align=left").classes("w-full").style(
+                    f"font-size:12px;color:{COLORS['text']};"
+                    f"justify-content:flex-start;text-align:left"
                 )
-        ui.link("📚 在数据字典查看 →", f"/dictionary?table={table.name}").style(
-            f"font-size:11px;padding:4px 8px;color:{COLORS['primary']}"
-        )
-
-
-def _render_field_row(f) -> None:
-    """一行字段 — name (type) · desc."""
-    with ui.row().classes("w-full items-center gap-1").style(
-        "padding:2px 8px"
-    ):
-        ui.label(f.name).style(
-            f"color:{COLORS['text']};font-family:monospace;font-size:11px"
-        )
-        ui.label(f"({f.type})").style(
-            f"color:{COLORS['text_dim']};font-size:10px"
-        )
-        if f.description:
-            ui.label("·").style(f"color:{COLORS['text_dim']};font-size:10px")
-            ui.label(f.description).style(
-                f"color:{COLORS['text_dim']};font-size:11px;flex:1;"
-                f"white-space:normal;line-height:1.3"
-            )
+                if m.description:
+                    btn.tooltip(m.description)

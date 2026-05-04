@@ -7,6 +7,40 @@ from pathlib import Path
 from xs_abi.data.views import load_registry
 from xs_abi.semantic.loader import load_directory
 
+# dwm 衍生字段 description fallback（不在 raw 表里的计算字段）
+_DWM_DERIVED_FIELDS_DESC: dict[str, str] = {
+    "disbursement_month": "放款月份（YYYY-MM）",
+    "disbursement_quarter": "放款季度",
+    "apply_month": "申请月份",
+    "repay_month": "还款月份",
+    "grant_month": "授信月份",
+    "age_bin": "年龄段",
+    "is_first_loan": "是否首贷",
+    "is_first_apply": "是否首次申请",
+    "is_currently_overdue": "是否当前在逾",
+    "is_flagged": "是否欺诈拦截",
+    "is_first_disbursement": "是否首次放款",
+    "mob_at_fpd1": "首逾 D1+ 时的 MOB",
+    "mob_at_fpd7": "首逾 D7+ 时的 MOB",
+    "mob_at_fpd30": "首逾 D30+ 时的 MOB",
+    "first_fpd1_date": "首次 D1+ 逾期日期",
+    "first_fpd7_date": "首次 D7+ 逾期日期",
+    "first_fpd30_date": "首次 D30+ 逾期日期",
+    "overdue_stage_basic": "在逾阶段（5 段：M0/M1/M2/M3/M3+）",
+    "overdue_stage_fine": "在逾阶段（7 段：M0-M5/M6+）",
+    "overdue_balance": "在逾余额",
+    "available_amount": "可用额度",
+    "utilization_rate": "额度使用率",
+    "latest_score": "最新评分",
+    "snapshot_date": "快照日期",
+    "days_since_disbursement": "距放款天数",
+    "mob": "Month on book（账龄月）",
+    "interest_rate": "年化利率（APR）",
+    "rating_grade": "客户评级（A/B/C/D）",
+    "score_bin": "评分段（0-4）",
+    "credit_score_bin": "信用分段（0-4）",
+}
+
 
 @dataclass(frozen=True)
 class DataSourceField:
@@ -76,4 +110,37 @@ def get_data_sources(
                 ],
             )
     out.extend(sorted(raw_tables.values(), key=lambda t: t.name))
-    return out
+
+    # === dwm 字段 description 汉化（借 raw 同名字段 desc） ===
+    field_desc_pool: dict[str, str] = {}
+    # 收集所有 raw 表字段的 desc
+    for t in out:
+        if t.layer != "raw":
+            continue
+        for f in t.fields:
+            if f.description and f.name not in field_desc_pool:
+                field_desc_pool[f.name] = f.description
+
+    out2: list[DataSourceTable] = []
+    for t in out:
+        if t.layer == "dwm":
+            new_fields = [
+                DataSourceField(
+                    name=f.name,
+                    type=f.type,
+                    description=(
+                        f.description
+                        or field_desc_pool.get(f.name)
+                        or _DWM_DERIVED_FIELDS_DESC.get(f.name, "")
+                    ),
+                )
+                for f in t.fields
+            ]
+            out2.append(DataSourceTable(
+                name=t.name, layer=t.layer,
+                description=t.description, grain=t.grain,
+                fields=new_fields,
+            ))
+        else:
+            out2.append(t)
+    return out2
