@@ -328,10 +328,15 @@ def _render_table_detail(table: DataSourceTable) -> None:
 
     # === 数据预览段 ===
     ui.separator().classes("mt-6 mb-3")
-    ui.label("📋 数据预览 (Top 50)").style(
+    try:
+        from xs_abi.app.services.settings_store import get_settings
+        _preview_max_rows = get_settings().feed.preview_max_rows
+    except Exception:  # noqa: BLE001
+        _preview_max_rows = 50
+    ui.label(f"📋 数据预览 (Top {_preview_max_rows})").style(
         f"font-size:14px;font-weight:700;color:{COLORS['text']};margin-bottom:8px"
     )
-    _render_table_preview(table.name, max_rows=50)
+    _render_table_preview(table.name, max_rows=_preview_max_rows)
 
 
 def _render_table_preview(table_name: str, max_rows: int = 50) -> None:

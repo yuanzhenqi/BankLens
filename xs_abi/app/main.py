@@ -182,6 +182,12 @@ def dictionary_page() -> None:
     render_dictionary()
 
 
+@ui.page("/settings")
+def settings_page() -> None:
+    from xs_abi.app.pages.settings import render_settings
+    render_settings()
+
+
 def _warmup() -> None:
     """启动时预热 bge-m3 + chromadb 向量索引，避免首次 query 报 RustBindingsAPI / 1032 等一过性错误.
 

@@ -218,13 +218,18 @@ def _render_single_result_card(
 def result_view(state: AppState) -> None:
     """渲染 feed 流 — 多个 result card，最新在底部.
 
-    feed > 5 时，最早的折叠成"📜 查看较早结果".
+    feed > MAX_VISIBLE 时，最早的折叠成"📜 查看较早结果".
+    MAX_VISIBLE 由 settings.feed.max_cards 控制（默认 5）.
     """
     if not state.results:
         return
 
     n = len(state.results)
-    MAX_VISIBLE = 5
+    try:
+        from xs_abi.app.services.settings_store import get_settings
+        MAX_VISIBLE = get_settings().feed.max_cards
+    except Exception:  # noqa: BLE001
+        MAX_VISIBLE = 5
 
     if n > MAX_VISIBLE:
         older = state.results[: n - MAX_VISIBLE]

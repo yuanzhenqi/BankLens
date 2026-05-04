@@ -45,7 +45,12 @@ def add_favorite(
     # 同名去重
     favs = [f for f in favs if f.label != fav.label]
     favs.insert(0, fav)
-    favs = favs[:_MAX_FAVORITES]
+    try:
+        from xs_abi.app.services.settings_store import get_settings
+        max_count = get_settings().favorite.max_count
+    except Exception:  # noqa: BLE001
+        max_count = _MAX_FAVORITES
+    favs = favs[:max_count]
     app.storage.user[_KEY] = json.dumps([f.model_dump() for f in favs])
     return fav
 

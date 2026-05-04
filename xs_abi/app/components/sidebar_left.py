@@ -16,14 +16,16 @@ def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
         f"background: {COLORS['bg_alt']}; "
         f"border-right: 1px solid {COLORS['border']};"
     ):
-        # 数据字典入口
-        (
-            ui.link("📚 数据字典", "/dictionary")
-            .style(
+        # 数据字典 + 设置入口
+        with ui.row().classes("items-center gap-3 mb-2"):
+            ui.link("📚 数据字典", "/dictionary").style(
                 f"font-size: 11px; font-weight: 600; color: {COLORS['primary']}; "
-                f"text-decoration: none; margin-bottom: 8px;"
+                f"text-decoration: none;"
             )
-        )
+            ui.link("⚙️ 设置", "/settings").style(
+                f"font-size: 11px; font-weight: 600; color: {COLORS['primary']}; "
+                f"text-decoration: none;"
+            )
 
         # A 路径治理指标树
         _render_a_path_metrics_tree(state, on_submit)
