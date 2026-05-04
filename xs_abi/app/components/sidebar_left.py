@@ -1,19 +1,16 @@
-"""左侧栏：指标树 + 对话历史 + 输入框."""
+"""左侧栏：底表库 + 收藏 + 对话历史 + 输入框."""
 from __future__ import annotations
 
 from typing import Callable
 
 from nicegui import ui
 
-from xs_abi.app.api import get_metric_tree
 from xs_abi.app.state import AppState
 from xs_abi.app.theme import COLORS, density
 
 
 def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
     """渲染左侧 240px 栏."""
-    tree_data = get_metric_tree()
-
     with ui.column().classes("h-full p-3 gap-2 overflow-auto").style(
         f"width: {density['sidebar_left']}px; "
         f"background: {COLORS['bg_alt']}; "
@@ -28,30 +25,8 @@ def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
             )
         )
 
-        # 指标树
-        (
-            ui.label("📊 指标树")
-            .style(
-                f"font-size: 11px; font-weight: 600; color: {COLORS['text_dim']}; "
-                f"text-transform: uppercase; margin-bottom: 4px;"
-            )
-        )
-        for domain in tree_data:
-            with ui.expansion(domain["label"], value=True).classes("w-full").props("dense"):
-                for metric in domain["metrics"]:
-                    label = metric["label"] + (" ✓" if metric["certified"] else "")
-                    (
-                        ui.button(
-                            label,
-                            on_click=lambda m=metric: on_submit(m["label"]),
-                        )
-                        .props("flat dense align=left")
-                        .classes("w-full")
-                        .style(
-                            f"font-size: 11px; color: {COLORS['text']}; "
-                            f"justify-content: flex-start;"
-                        )
-                    )
+        # 底表库
+        _render_data_sources_tree(state)
 
         # 收藏段
         _render_favorites_section(state, on_submit)
@@ -131,3 +106,78 @@ def _delete_fav(state: AppState, fav) -> None:
     ui.notify(f"已删除收藏: {fav.label}", type="info")
     if hasattr(state, "refresh"):
         state.refresh()
+
+
+def _render_data_sources_tree(state) -> None:
+    """渲染底表库浏览 — dwm 优先展开 + raw 折叠."""
+    from xs_abi.app.services.data_sources import get_data_sources
+
+    ui.label("📦 数据底座").style(
+        f"font-size:13px;font-weight:700;color:{COLORS['text_dim']};margin-top:12px"
+    )
+
+    try:
+        tables = get_data_sources()
+    except Exception as e:  # noqa: BLE001
+        ui.label(f"（数据底座加载失败：{e}）").style(
+            f"font-size:11px;color:{COLORS['text_dim']};font-style:italic"
+        )
+        return
+
+    dwm = [t for t in tables if t.layer == "dwm"]
+    raw = [t for t in tables if t.layer == "raw"]
+
+    # DWM 段（默认展开）
+    with ui.expansion(f"DWM 宽表 ({len(dwm)})", icon="layers", value=True).classes("w-full"):
+        for t in dwm:
+            _render_table_card(t)
+
+    # Raw 段（默认折叠）
+    with ui.expansion(f"原始表 ({len(raw)})", icon="table_chart", value=False).classes("w-full"):
+        for t in raw:
+            _render_table_card(t)
+
+
+def _render_table_card(table) -> None:
+    """单张表的 inline 卡 — 点击展开字段."""
+    with ui.expansion(table.name, icon="storage").classes("w-full"):
+        if table.description:
+            ui.label(table.description).style(
+                f"color:{COLORS['text_dim']};font-size:11px;padding:4px 8px"
+            )
+        # 字段列表 — ≤10 全显，超出折叠为提示
+        fields = table.fields
+        if not fields:
+            ui.label("（无字段元数据）").style(
+                f"color:{COLORS['text_dim']};font-size:11px;font-style:italic;padding:4px 8px"
+            )
+        else:
+            visible = fields[:10] if len(fields) > 10 else fields
+            for f in visible:
+                _render_field_row(f)
+            if len(fields) > 10:
+                ui.label(f"... 还有 {len(fields)-10} 个字段（点 📚 进字典查看全部）").style(
+                    f"color:{COLORS['text_dim']};font-size:11px;font-style:italic;padding:4px 8px"
+                )
+        ui.link("📚 在数据字典查看 →", f"/dictionary?table={table.name}").style(
+            f"font-size:11px;padding:4px 8px;color:{COLORS['primary']}"
+        )
+
+
+def _render_field_row(f) -> None:
+    """一行字段 — name (type) · desc."""
+    with ui.row().classes("w-full items-center gap-1").style(
+        "padding:2px 8px"
+    ):
+        ui.label(f.name).style(
+            f"color:{COLORS['text']};font-family:monospace;font-size:11px"
+        )
+        ui.label(f"({f.type})").style(
+            f"color:{COLORS['text_dim']};font-size:10px"
+        )
+        if f.description:
+            ui.label("·").style(f"color:{COLORS['text_dim']};font-size:10px")
+            ui.label(f.description).style(
+                f"color:{COLORS['text_dim']};font-size:11px;flex:1;"
+                f"white-space:normal;line-height:1.3"
+            )
