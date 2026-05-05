@@ -97,7 +97,10 @@ def _render_kpi_bundle_details(result: Any) -> None:
                     rows = entry.get("rows", [])
                     cfg = build_aggrid_config(cols, rows, column_labels=entry.get("column_labels"))
                     cfg["domLayout"] = "normal"
-                    ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald")
+                    h = min(40 + len(rows) * 36, 200)
+                    ui.aggrid(cfg).classes("w-full xs-emerald-grid").style(
+                        f"height: {h}px"
+                    )
                 continue
             if len(entries) >= 2:
                 # 合并表标题用中文 label（如有），无则原 metric name
@@ -114,7 +117,7 @@ def _render_kpi_bundle_details(result: Any) -> None:
                 merged_col_labels = dict(entries[0].get("column_labels") or {})
                 cfg = build_aggrid_config(cols, rows_as_lists, column_labels=merged_col_labels or None)
                 cfg["domLayout"] = "normal"
-                ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 360px;")
+                ui.aggrid(cfg).classes("w-full xs-emerald-grid").style("height: 360px;")
             else:
                 entry = entries[0]
                 ui.label(entry.get("metric_label") or entry.get("metric", "?")).style(
@@ -124,7 +127,7 @@ def _render_kpi_bundle_details(result: Any) -> None:
                 rows = entry.get("rows", [])
                 cfg = build_aggrid_config(cols, rows, column_labels=entry.get("column_labels"))
                 cfg["domLayout"] = "normal"
-                ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 360px;")
+                ui.aggrid(cfg).classes("w-full xs-emerald-grid").style("height: 360px;")
         # error metric 末尾标注
         error_entries = [e for e in result.kpi_bundle if "error" in e]
         for entry in error_entries:
@@ -151,8 +154,9 @@ def _render_single_result_card(
             ui.label(f"用户提问 #{idx + 1}").style(
                 f"font-size: 11px; color: {COLORS['text_dim']};"
             )
-            # 最新卡用 current_query；历史卡用 placeholder（QueryResult 不带 query 字段）
-            label_text = state.current_query if is_latest else f"（历史 #{idx + 1}）"
+            # Phase 4n R1: 历史卡也显示真实问句（QueryResult.query），不再 "历史 #N" 占位
+            historical_query = getattr(result, "query", "") or f"（历史 #{idx + 1}）"
+            label_text = state.current_query if is_latest else historical_query
             ui.label(label_text).style(f"font-size: 14px; color: {COLORS['text']};")
             if result.certified:
                 ui.label(f"✓ 命中治理指标 · {result.metric} · certified").style(

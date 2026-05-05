@@ -26,17 +26,23 @@ def _detect_col_type(col: str, sample_value: Any) -> str:
 
 
 def _value_formatter_js(col_type: str) -> str:
-    """返回 valueFormatter JS 字符串（AG-Grid 接受）."""
+    """返回 AG-Grid valueFormatter JS 字符串.
+
+    AG-Grid valueFormatter 签名 (params) => string，须用 params.value。
+    NiceGUI 约定: 须放在 ':valueFormatter' key 上，value 是纯 JS。
+    """
     if col_type == "rate":
-        return ":value => params.value == null ? '' : (params.value*100).toFixed(2) + '%'"
+        return "params => params.value == null ? '' : (params.value*100).toFixed(2) + '%'"
     if col_type == "amount":
-        return (":value => params.value == null ? '' : "
-                "(params.value >= 1e6 ? '¥' + (params.value/1e6).toFixed(2)+'M' : "
-                "(params.value >= 1e3 ? '¥' + (params.value/1e3).toFixed(1)+'K' : "
-                "'¥' + params.value.toLocaleString()))")
+        return (
+            "params => params.value == null ? '' : "
+            "(params.value >= 1e6 ? '¥' + (params.value/1e6).toFixed(2)+'M' : "
+            "(params.value >= 1e3 ? '¥' + (params.value/1e3).toFixed(1)+'K' : "
+            "'¥' + params.value.toLocaleString()))"
+        )
     if col_type == "count":
-        return ":value => params.value == null ? '' : params.value.toLocaleString()"
-    return ""  # date / string 不格式化
+        return "params => params.value == null ? '' : params.value.toLocaleString()"
+    return ""
 
 
 def _max_min_class_rules(col: str, rows: list, col_idx: int) -> dict:
@@ -91,7 +97,7 @@ def build_aggrid_config(
             col_def["cellClass"] = "tabular-nums"
             fmt = _value_formatter_js(col_type)
             if fmt:
-                col_def["valueFormatter"] = fmt
+                col_def[":valueFormatter"] = fmt
             cr = _max_min_class_rules(c, rows, i)
             if cr:
                 col_def["cellClassRules"] = cr
@@ -105,18 +111,69 @@ def build_aggrid_config(
     return {
         "columnDefs": col_defs,
         "rowData": row_dicts,
-        "domLayout": "autoHeight",
+        # Phase 4n S5: nicegui 3.x + AG-Grid v34 下 autoHeight 在 flex 父容器里
+        # 算成 0 高度不显示。改 normal layout，调用方用 style 给显式高度。
+        "domLayout": "normal",
         "rowClassRules": {"ag-row-zebra": "node.rowIndex % 2 === 1"},
     }
 
 
+def _format_cell_value(value: Any, col_type: str) -> Any:
+    """Server-side 格式化 — 不依赖前端 JS（避开 AG-Grid v34 + ui.table 的 JS callback 复杂性）."""
+    if value is None:
+        return ""
+    if col_type == "rate" and isinstance(value, (int, float)):
+        return f"{value * 100:.2f}%"
+    if col_type == "amount" and isinstance(value, (int, float)):
+        if value >= 1_000_000:
+            return f"¥{value/1_000_000:.2f}M"
+        if value >= 1_000:
+            return f"¥{value/1_000:.1f}K"
+        return f"¥{value:,.0f}"
+    if col_type == "count" and isinstance(value, (int, float)):
+        return f"{value:,.0f}"
+    return value
+
+
 def result_table(result: Any) -> None:
-    """渲染 result.columns / result.rows，自动识别列类型 + 应用样式."""
+    """渲染 result.columns / result.rows — Phase 4n S5 二次修复.
+
+    用 Quasar q-table（ui.table）替代 AG-Grid v34（NiceGUI 3.11 下 row 不渲染问题）.
+    格式化在 server side 做，前端只显示纯字符串，避开所有 JS callback 兼容性。
+    """
     if not result.rows:
         ui.label("（无数据）").style("color: #8a9a91; padding: 20px;")
         return
-    cfg = build_aggrid_config(
-        result.columns, result.rows,
-        column_labels=getattr(result, "column_labels", None),
-    )
-    ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald")
+
+    column_labels = getattr(result, "column_labels", None) or {}
+    sample_row = result.rows[0]
+    col_types: list[str] = []
+    columns: list[dict] = []
+    for i, c in enumerate(result.columns):
+        sample = sample_row[i] if i < len(sample_row) else None
+        ct = _detect_col_type(c, sample)
+        col_types.append(ct)
+        columns.append({
+            "name": c,
+            "label": column_labels.get(c, c),
+            "field": c,
+            "sortable": True,
+            "align": "right" if ct in ("rate", "amount", "count") else "left",
+        })
+
+    rows: list[dict] = []
+    for r in result.rows:
+        d = {}
+        for i, c in enumerate(result.columns):
+            raw = r[i] if i < len(r) else None
+            d[c] = _format_cell_value(raw, col_types[i])
+        rows.append(d)
+
+    n = len(rows)
+    height_px = min(56 + n * 32 + 32, 520)
+    ui.table(
+        columns=columns, rows=rows, row_key=result.columns[0],
+        pagination={"rowsPerPage": 0},
+    ).classes("w-full").style(
+        f"max-height: {height_px}px"
+    ).props("dense flat")

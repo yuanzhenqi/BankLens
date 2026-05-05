@@ -324,7 +324,7 @@ def _render_table_detail(table: DataSourceTable) -> None:
         "rowData": rows,
         "domLayout": "autoHeight",
         "rowClassRules": {"ag-row-zebra": "node.rowIndex % 2 === 1"},
-    }).classes("w-full ag-theme-quartz-emerald")
+    }).classes("w-full xs-emerald-grid")
 
     # === 数据预览段 ===
     ui.separator().classes("mt-6 mb-3")
@@ -388,4 +388,4 @@ def _render_table_preview(table_name: str, max_rows: int = 50) -> None:
     ui.label(f"显示前 {len(rows_data)} 行").style(
         f"font-size:11px;color:{COLORS['text_dim']};margin-bottom:6px"
     )
-    ui.aggrid(cfg).classes("w-full ag-theme-quartz-emerald").style("height: 400px;")
+    ui.aggrid(cfg).classes("w-full xs-emerald-grid").style("height: 400px;")

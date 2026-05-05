@@ -10,22 +10,41 @@ from typing import Any
 from xs_abi.app.theme import COLORS
 
 
-def _yaxis_formatter_js(value_col_name: str) -> str:
-    """根据列名返回 ECharts axisLabel.formatter JS 字符串.
+_RATE_KEYS = ("rate", "ratio", "pct", "share", "utilization", "_distribution")
+_AMOUNT_KEYS = ("amount", "balance", "limit")
 
-    rate    → 'X.XX%'
-    amount  → '¥1.5M' / '¥68K' / '¥123'
-    count   → 千分位 '1,234'
-    """
-    cl = (value_col_name or "").lower()
-    if any(k in cl for k in ("rate", "ratio", "pct", "share", "utilization", "_distribution")):
-        return ":value => (value * 100).toFixed(2) + '%'"
-    if any(k in cl for k in ("amount", "balance", "limit")):
+
+def _format_expr(var: str, col: str) -> str:
+    """共用格式化表达式（rate/amount/count），var 是 JS 变量名."""
+    cl = (col or "").lower()
+    if any(k in cl for k in _RATE_KEYS):
+        return f"({var} * 100).toFixed(2) + '%'"
+    if any(k in cl for k in _AMOUNT_KEYS):
         return (
-            ":value => value >= 1e6 ? '¥' + (value/1e6).toFixed(1) + 'M' : "
-            "(value >= 1e3 ? '¥' + (value/1e3).toFixed(1) + 'K' : '¥' + value)"
+            f"{var} >= 1e6 ? '¥' + ({var}/1e6).toFixed(1) + 'M' : "
+            f"({var} >= 1e3 ? '¥' + ({var}/1e3).toFixed(1) + 'K' : '¥' + {var})"
         )
-    return ":value => value.toLocaleString()"
+    return f"{var}.toLocaleString()"
+
+
+def _yaxis_formatter_js(value_col_name: str) -> str:
+    """ECharts axisLabel.formatter — 签名 (value) => string.
+
+    rate → 'X.XX%' / amount → '¥1.5M' / count → 千分位.
+    NiceGUI 约定: 须放在 ':formatter' key 上，value 是纯 JS。
+    """
+    return f"value => value == null ? '' : {_format_expr('value', value_col_name)}"
+
+
+def _label_formatter_js(value_col_name: str) -> str:
+    """ECharts series.label.formatter — 签名 (params) => string.
+
+    与 axisLabel 不同：label 的回调收到 params 对象，要 params.value。
+    """
+    return (
+        f"params => params.value == null ? '' : "
+        f"{_format_expr('params.value', value_col_name)}"
+    )
 
 
 def build_echart_option(
@@ -101,19 +120,19 @@ def _line_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
     x_data = [str(row[0]) for row in rows]
     y_data = [row[1] if len(row) > 1 else None for row in rows]
     value_col = columns[1] if len(columns) >= 2 else "value"
-    formatter = _yaxis_formatter_js(value_col)
+    axis_fmt = _yaxis_formatter_js(value_col)
+    label_fmt = _label_formatter_js(value_col)
     return {
         "xAxis": {"type": "category", "data": x_data},
-        "yAxis": {"type": "value", "axisLabel": {"formatter": formatter}},
+        "yAxis": {"type": "value", "axisLabel": {":formatter": axis_fmt}},
         "series": [{
             "type": "line",
             "data": y_data,
             "smooth": False,
             "lineStyle": {"color": COLORS["primary"]},
             "itemStyle": {"color": COLORS["primary"]},
-            # 数据标签 — 默认 hide，前端 toggle 控制
             "label": {"show": False, "position": "top", "fontSize": 10,
-                      "formatter": formatter},
+                      ":formatter": label_fmt},
         }],
         "tooltip": {"trigger": "axis"},
         "grid": {"top": 20, "bottom": 40, "left": 50, "right": 20},
@@ -127,27 +146,27 @@ def _bar_option(
     if not rows:
         return {"_skip": True}
     if not stacked or len(columns) < 3:
-        # 单维 bar — 行为与重构前 byte-equal
         x_data = [str(row[0]) for row in rows]
         y_data = [row[1] if len(row) > 1 else None for row in rows]
         value_col = columns[1] if len(columns) >= 2 else "value"
-        formatter = _yaxis_formatter_js(value_col)
+        axis_fmt = _yaxis_formatter_js(value_col)
+        label_fmt = _label_formatter_js(value_col)
         return {
             "xAxis": {"type": "category", "data": x_data},
-            "yAxis": {"type": "value", "axisLabel": {"formatter": formatter}},
+            "yAxis": {"type": "value", "axisLabel": {":formatter": axis_fmt}},
             "series": [{
                 "type": "bar",
                 "data": y_data,
                 "itemStyle": {"color": COLORS["primary"]},
                 "label": {"show": False, "position": "top", "fontSize": 10,
-                          "formatter": formatter},
+                          ":formatter": label_fmt},
             }],
             "tooltip": {"trigger": "axis"},
             "grid": {"top": 20, "bottom": 40, "left": 50, "right": 20},
         }
-    # 堆叠：[dim1, dim2, value]
     value_col = columns[2] if len(columns) >= 3 else "value"
-    formatter = _yaxis_formatter_js(value_col)
+    axis_fmt = _yaxis_formatter_js(value_col)
+    label_fmt = _label_formatter_js(value_col)
     dim1_vals = sorted({r[0] for r in rows})
     dim2_vals = sorted({r[1] for r in rows})
     series = []
@@ -162,11 +181,11 @@ def _bar_option(
             "stack": "total",
             "data": s_data,
             "label": {"show": False, "position": "inside", "fontSize": 9,
-                      "formatter": formatter},
+                      ":formatter": label_fmt},
         })
     return {
         "xAxis": {"type": "category", "data": [str(d) for d in dim1_vals]},
-        "yAxis": {"type": "value", "axisLabel": {"formatter": formatter}},
+        "yAxis": {"type": "value", "axisLabel": {":formatter": axis_fmt}},
         "series": series,
         "legend": {"data": [str(d) for d in dim2_vals]},
         "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
