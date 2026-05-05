@@ -54,6 +54,8 @@ class QueryResult:
     # Phase 4k T2: 列中文 label 映射 + 主 metric 中文 label（表头 / 图表标题汉化）
     column_labels: Optional[dict] = None   # {column_name: 中文 label}
     metric_label: Optional[str] = None     # 主 metric 的中文 label（卡片/chart 标题用）
+    # Phase 4n R1: 用户原始问句 — feed 历史卡显示原文（不再"历史 #N"占位）
+    query: str = ""
 
 
 @dataclass

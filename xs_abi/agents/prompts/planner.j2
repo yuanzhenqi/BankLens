@@ -39,7 +39,8 @@ filters 取值代码（必须用代码不要用中文标签）:
 dimensions 字段规则（重要）:
 - 用户明确提到"按 X 拆/分组/各 X 的"时，把 X 放进 dimensions（即使 X 不在已知维度列表里）
 - 不要静默丢弃用户问的拆分维度——让下游 Composer 决定能否处理
-- 如 "按年龄段拆" → dimensions=["age_group"]，"按城市分组" → dimensions=["city"]
+- 如 "按年龄段拆" → dimensions=["age_bin"]，"按城市分组" → dimensions=["city"]
+- 常见 canonical 维度名（用这些，不要用同义词）: age_bin（不是 age_group）、score_bin、credit_score_bin、product_type、channel、region、income_level、gender
 
 **dimensions 多维拆分提示**:
 - 用户问"按 X 和 Y 拆分" / "X × Y 矩阵" / "X × Y 交叉" → 返 dimensions=[X, Y]（双 dim）

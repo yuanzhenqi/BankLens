@@ -182,6 +182,11 @@ def _make_entity_linker_node(llm: LLMClient, vector_store: VectorStore):
             state.parsed_intent.metrics = [lm.name for lm in linked]
             if state.parsed_intent.granularity is None:
                 _patch_default_grain(state.parsed_intent, _get_cached_layer())
+            # Phase 4n S2: 把 dimensions 也归一化（age_group → age_bin 等）
+            from xs_abi.agents.dimension_normalizer import normalize_dimensions
+            normalize_dimensions(
+                state.parsed_intent, linked, _get_cached_layer(),
+            )
 
         summary = (
             f"命中 certified · {linked[0].name}" if path == "A" and linked
@@ -632,6 +637,7 @@ async def run_graph(
             parsed_intent=last_state.parsed_intent.model_dump() if last_state.parsed_intent else None,
             column_labels=col_labels or None,
             metric_label=m_label,
+            query=query,
         ),
     )
 
@@ -697,6 +703,7 @@ async def run_with_intent(
                 parsed_intent=intent.model_dump() if intent else None,
                 column_labels=first_col_labels or None,
                 metric_label=first_metric_label,
+                query=nl_query_label,
             ),
         )
         return
@@ -847,5 +854,6 @@ async def run_with_intent(
             parsed_intent=intent.model_dump() if intent else None,
             column_labels=single_col_labels or None,
             metric_label=single_metric_label,
+            query=nl_query_label,
         ),
     )

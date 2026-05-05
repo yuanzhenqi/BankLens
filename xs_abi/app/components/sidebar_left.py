@@ -1,4 +1,4 @@
-"""左侧栏：A 路径治理指标 + 收藏 + 对话历史 + 输入框."""
+"""左侧栏：A 路径治理指标 + 收藏 + 对话历史（Phase 4n 输入框上移到顶部 search bar）."""
 from __future__ import annotations
 
 from typing import Callable
@@ -54,23 +54,7 @@ def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
                     )
                 )
 
-        # 底部输入框
-        ui.space()
-        with ui.row().classes("w-full mt-2"):
-            input_box = (
-                ui.input(placeholder="问点什么... (Enter 提交)")
-                .props("outlined dense")
-                .classes("w-full")
-                .style("font-size: 12px;")
-            )
-            input_box.on("keydown.enter", lambda: _submit(input_box, on_submit))
-
-
-def _submit(input_box, on_submit) -> None:
-    text = (input_box.value or "").strip()
-    if text:
-        on_submit(text)
-        input_box.value = ""
+        # Phase 4n: 底部输入框移除（迁到顶部 sticky search bar，更醒目）
 
 
 def _render_favorites_section(state: AppState, on_submit: Callable[[str], None]) -> None:
@@ -110,10 +94,46 @@ def _delete_fav(state: AppState, fav) -> None:
         state.refresh()
 
 
+_GROUP_PATTERNS = [
+    # (regex, group_label, chip_format) — chip_format 用 {n} 替换正则 group(1)
+    (r"^fpd_d(\d+)_rate$", "首逾率", "D{n}+"),
+    (r"^fpd_d(\d+)_count$", "首逾笔数", "D{n}+"),
+    (r"^overdue_rate_m(\d+)$", "在逾率", "M{n}+"),
+]
+
+
+def _group_metrics_by_pattern(metrics):
+    """按命名规则归组：相同前缀且 ≥2 条的合并成 1 组（首逾率 D1/D7/D30）.
+
+    返回 [(kind, label, members, chip_fmt), ...]：
+    - kind="single" → 单条 metric
+    - kind="group" → 合并组，members 是 list[Metric]
+    """
+    import re as _re
+    out = []
+    handled: set[str] = set()
+    for pat_str, group_label, chip_fmt in _GROUP_PATTERNS:
+        pat = _re.compile(pat_str)
+        members = [(m, pat.match(m.name)) for m in metrics if pat.match(m.name)]
+        if len(members) >= 2:
+            sorted_members = sorted(
+                members, key=lambda mm: int(mm[1].group(1)),
+            )
+            out.append(("group", group_label,
+                        [mm[0] for mm in sorted_members],
+                        [chip_fmt.format(n=mm[1].group(1)) for mm in sorted_members]))
+            for mm in members:
+                handled.add(mm[0].name)
+    for m in metrics:
+        if m.name not in handled:
+            out.append(("single", m.label or m.name, [m], None))
+    return out
+
+
 def _render_a_path_metrics_tree(state, on_submit) -> None:
     """渲染 A 路径治理指标列表（按域分组，仅 certified=True）.
 
-    点击指标 label → 一键查询（on_submit 触发完整 NL2SQL 流程）.
+    Phase 4n S3: 同前缀指标自动归组（如 D1/D7/D30 首逾率合并成 1 行 + chip）.
     """
     from pathlib import Path
     from xs_abi.semantic.loader import load_directory
@@ -131,7 +151,6 @@ def _render_a_path_metrics_tree(state, on_submit) -> None:
         )
         return
 
-    # 域 label 中文映射
     DOMAIN_LABELS = {
         "asset_quality": "资产质量",
         "credit_application": "审批/风控",
@@ -144,7 +163,6 @@ def _render_a_path_metrics_tree(state, on_submit) -> None:
     composers_set = set(COMPOSERS.keys())
 
     for d in layer.domains:
-        # 只展示该域内 certified + 在 COMPOSERS 里的（确认 A 路径覆盖）
         a_metrics = [
             m for m in d.metrics
             if m.certified and m.name in composers_set
@@ -152,18 +170,38 @@ def _render_a_path_metrics_tree(state, on_submit) -> None:
         if not a_metrics:
             continue
         domain_label = DOMAIN_LABELS.get(d.domain, d.domain)
+        grouped = _group_metrics_by_pattern(a_metrics)
         with ui.expansion(
             f"{domain_label} ({len(a_metrics)})",
             icon="folder", value=False,
         ).classes("w-full"):
-            for m in a_metrics:
-                # 一键查询按钮
-                btn = ui.button(
-                    m.label or m.name,
-                    on_click=lambda label=(m.label or m.name): on_submit(label),
-                ).props("flat dense align=left").classes("w-full").style(
-                    f"font-size:12px;color:{COLORS['text']};"
-                    f"justify-content:flex-start;text-align:left"
-                )
-                if m.description:
-                    btn.tooltip(m.description)
+            for entry in grouped:
+                kind, label, members, chips = entry
+                if kind == "single":
+                    m = members[0]
+                    btn = ui.button(
+                        m.label or m.name,
+                        on_click=lambda lab=(m.label or m.name): on_submit(lab),
+                    ).props("flat dense align=left").classes("w-full").style(
+                        f"font-size:12px;color:{COLORS['text']};"
+                        f"justify-content:flex-start;text-align:left"
+                    )
+                    if m.description:
+                        btn.tooltip(m.description)
+                else:
+                    with ui.row().classes("w-full items-center gap-1").style(
+                        "padding:2px 4px"
+                    ):
+                        ui.label(label).style(
+                            f"font-size:12px;color:{COLORS['text']};flex:1"
+                        )
+                        for member, chip_label in zip(members, chips):
+                            ui.button(
+                                chip_label,
+                                on_click=lambda lab=(member.label or member.name):
+                                    on_submit(lab),
+                            ).props("flat dense size=sm").style(
+                                f"font-size:10px;min-width:auto;padding:0 6px;"
+                                f"color:{COLORS['primary']};border:1px solid {COLORS['border']};"
+                                f"border-radius:4px"
+                            ).tooltip(member.description or member.label or member.name)
