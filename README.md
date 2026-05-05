@@ -1,16 +1,54 @@
 # XS_ABI 银行消金智能问数系统
 
-> **当前进度（2026-05-02）：** Phase 4h 完成（UI 重排 + 上下文式二次筛选 + 收藏功能）。
+> **当前进度（2026-05-05）：** Phase 4n 完成（Demo Polish v4 + Agent 体验重构）
 >
 > Phase 1-4c ✓（语义层 / 前端 / LLM / Validator / 语义库扩充）
 > Phase 4d ✓ Vintage 矩阵
 > Phase 4e ✓ 演示打磨
 > Phase 4f ✓ 语义底表库（6 dwm wide tables + 13 新 metric）
 > Phase 4g ✓ 决策域全链路（9 表 + 11 metric + 多模型支持）
-> **Phase 4h ✓ UI 重排 + 二次筛选 + 收藏（3 件演示型）**
-> Phase 4i ⏳ Benchmark 30 题 + Golden SQL 库
+> Phase 4h ✓ UI 重排 + 二次筛选 + 收藏（3 件演示型）
+> Phase 4i ✓ Multi-month 时间序列默认（同义词→canonical 修复 + planner multi-turn）
+> Phase 4j ✓ Demo bug 修 — 多 metric KPI bundle / vintage 跳转 / feed 流多卡
+> Phase 4k ✓ KPI 主显+副显 / Y 轴格式化 / 数据标签 toggle / 指标名汉化
+> Phase 4l ✓ Sidebar A 路径报表 + dictionary 数据预览 + dwm 字段汉化
+> Phase 4m ✓ /settings 配置中心（LLM/显示/feed/收藏 + 测试连接 + 持久化）
+> **Phase 4n ✓ Demo polish v4 + agent 重构（chart formatter / dim normalizer / sidebar 合并 / q-table 切换 / agent pipeline 视图 / top sticky search bar）**
+> Phase 4o ⏳ Benchmark 30 题 + Golden SQL 库
 
-**Phase 4h 概要**：(1) 表格美化 — AG-Grid emerald 主题 + 斑马纹 + hover + 数值格式化（rate/amount/count/date 自动识别）+ 最值高亮；(2) 上下文式二次筛选 — 结果顶部按 metric 自动出 contextual 控件栏（D1/D7/D30 阈值切换、5/7 段、产品过滤、维度切换、时间粒度），点击直接走 `run_with_intent` 短路（0 LLM 调用，300ms 出图）；(3) 收藏 — NiceGUI app.storage.user 持久化，左 sidebar ⭐ 段最近 10 个，可点击重放、× 删除；(4) 长尾"继续问"输入框作 LLM 兜底（带 previous_intent 上下文）；(5) ⭐收藏 / 📤CSV 导出 / 📋复制 SQL 三个 action button 整合在 tab 容器右侧。
+## Phase 4n 概要 — Demo Polish v4 + Agent 体验重构
+
+### Bug 修复（4 件）
+1. **图表 Y 轴显示字面 JS 代码** — NiceGUI 约定 `:` 前缀必须在 key 而不是 value 上（`:formatter`），axis 用 `(value)` / label 用 `(params)` 分别构造
+2. **多 metric 不支持按年龄段拆分** — `dimension_normalizer.py` 把 `age_group → age_bin` 等同义词归一化到 canonical（硬编码 alias + semantic synonyms 反查）
+3. **左 sidebar 逾期率/首逾率太散** — 自动按命名规则归组：`fpd_d{n}_rate` → 首逾率 [D1+] [D7+] [D30+] chip 单行展示
+4. **数据 tab 完全空白** — 根因是 NiceGUI 3.11 升级到 AG-Grid v34，row 在 flex 父容器里不渲染。换成 Quasar `ui.table`（NiceGUI 内置），服务端格式化（`v→¥123.45M / 78.45% / 1,234`），前端 0 JS callback
+
+### Agent 体验重构（用通俗话说）
+
+**之前的问题** — Agent 流程对用户像黑盒：
+- 提问后只看到"正在生成..."转圈，不知道做到哪了
+- 失败时只写"查询失败 / Validator 拒绝"，不知道哪一步坏了
+- 历史对话卡片显示成"历史 #1 / #2"，分不清当时问了什么
+- 输入框在左下角小 240px 框里，**新对话不醒目**
+
+**现在的样子** — Agent 6 步可视化 + 对话框前置：
+
+| 状态 | 用户看到 |
+|---|---|
+| **Loading** | 中区显示『正在分析「在贷余额」』+ 6 步 pipeline，icon 实时变化（✓ 解析意图 245ms / ⟳ 生成 SQL 进行中 / ⏳ 执行查询）|
+| **完成** | 右栏 trace 同款 6 步 pipeline，每步 ✓ + 耗时一览，跟 loading 用同一套视觉 |
+| **失败** | 失败卡里画整条 pipeline，**✗ 高亮在出错那一步**，点开看具体 error detail |
+| **历史卡** | 第一张卡显示原话「在贷余额」，第二张「再看下首逾率」，回看一目了然 |
+| **新对话** | 主区顶部 **sticky 大输入框**，永远在视线内，回车 / 点"提问"提交 |
+
+**核心价值**：从"调试日志"变成"AI 思考过程的可视化"，业务领导也看得懂；三个状态（loading / 完成 / 失败）用同一套视觉，不用学两遍。
+
+### 实现要点
+- 新增 `agent_pipeline.py` — 6 步 fixed pipeline 渲染共享组件，loading_view / sidebar_right / failure_card 三处复用
+- `QueryResult.query` 字段保留原话 — feed 历史卡显示原文
+- `top_search_bar.py` — 主区顶部 sticky 大输入框替代左下角小框
+- `result_table` 完全切到 Quasar q-table — 服务端格式化，避开 AG-Grid v34 兼容陷阱
 
 ## 快速开始
 
@@ -30,18 +68,19 @@ pip install -e ".[dev]"
 ### 端到端跑一遍
 
 ```bash
-xs-abi schema lint        # 语义层 lint：4 metric 校验通过
+xs-abi schema lint        # 语义层 lint：43 metric 校验通过
 xs-abi data build         # 造数：~1.5s 生成 12MB DuckDB
-xs-abi data manifest      # 生成 ground truth manifest（20 个标准答案）
-xs-abi data verify        # 回归验证：✓ 全部通过 20/20
+xs-abi data manifest      # 生成 ground truth manifest（80 个标准答案）
+xs-abi data verify        # 回归验证：✓ 全部通过 80/80
+xs-abi web --port 8080    # 启动 NiceGUI demo
 ```
 
 ### 运行测试
 
 ```bash
-pytest                    # 全套 248+ mock 测试，秒级
+pytest                    # 全套 601 mock 测试，秒级
 pytest --cov=xs_abi       # 带覆盖率
-pytest -m llm_real        # 5 个 vcr cassette 重放（无网络）
+pytest -m llm_real        # vcr cassette 重放（无网络）
 ```
 
 ## 项目结构

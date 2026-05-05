@@ -148,17 +148,16 @@ def _build_page() -> None:
         main_container.clear()
         with main_container:
             sidebar_left(state, on_submit)
-            with ui.column().classes("flex-1 h-full overflow-auto").style(
+            with ui.column().classes("flex-1 h-full overflow-auto gap-0").style(
                 "min-width: 0;"  # critical for flex children to shrink
             ):
+                # Phase 4n: 顶部 sticky search bar（替代左下角小框）
+                from xs_abi.app.components.top_search_bar import top_search_bar
+                top_search_bar(on_submit)
+
                 if state.is_loading:
-                    with ui.column().classes(
-                        "w-full h-full items-center justify-center gap-2"
-                    ):
-                        ui.spinner(size="32px")
-                        ui.label("正在生成...").style(
-                            f"font-size: 13px; color: {COLORS['text_dim']};"
-                        )
+                    from xs_abi.app.components.loading_view import loading_view
+                    loading_view(state)
                 elif state.error_message:
                     from xs_abi.app.components.failure_card import failure_card
                     failure_card(state)
