@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XS_ABI · 银行消金智能问数系统 · 项目汇报</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/animations/animations.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="tpl-xs-abi-exec">
+<div class="deck">
+
+  <!-- 1. 封面 -->
+  <section class="slide" data-title="封面">
+    <div class="cover-head">
+      <div class="logo">XS_ABI</div>
+      <div class="week-chip">PROJECT REPORT · 2026-05-02</div>
+    </div>
+    <p class="kicker">银行消金 · 智能问数系统</p>
+    <h1 class="h1 anim-fade-up mt-s" data-anim="fade-up">让业务同事<br>开口就能<span style="background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">查到数据</span>。</h1>
+    <p class="lede mt-m">不用 SQL，不用等数据组排期，<br>问一句中文就出结果，还自带图表。</p>
+    <div class="speaker"><div class="av"></div><div><b>Phase 4f 完成阶段汇报</b><span>10-15 分钟 · 业务领导版</span></div></div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="1" data-total="12"></span></div>
+    <div class="notes">开场：今天用 10-15 分钟带大家看一下我们这个项目。它是一个让业务同事不用懂技术、直接用人话问数据的系统。已经做到 Phase 4f 阶段，整体能跑通。</div>
+  </section>
+
+  <!-- 2. 一句话讲清 -->
+  <section class="slide" data-title="一句话讲清">
+    <p class="kicker">A — 这是什么</p>
+    <h2 class="h2">业务说人话，<br>系统出数据 + 图表。</h2>
+    <p class="lede mt-m">就像给每个员工配了一个懂业务的"小数据分析师"，随叫随到。</p>
+
+    <div class="compare">
+      <div class="col before">
+        <h4>以前的做法</h4>
+        <p>"小张帮我拉一下，<br>消费贷各产品 D7 首逾率<br>是多少？"</p>
+        <div class="meta">→ 排期 / 拉数 / 校对 / 出表<br>→ 半天到 2 天</div>
+      </div>
+      <div class="arr">→</div>
+      <div class="col after">
+        <h4>现在</h4>
+        <p>业务同事自己打开网页，<br>输入"消费贷各产品 D7 首逾率"<br>5 秒出结果 + 柱状图</p>
+        <div class="meta">→ 系统自动翻译成 SQL<br>→ 跑数据库 / 出图<br>→ 还附带数据口径解释</div>
+      </div>
+    </div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="2" data-total="12"></span></div>
+    <div class="notes">第二页：用一个对比把价值讲清楚。以前是业务方提需求 → 数据组接单 → 写 SQL → 出表，一来一回半天到两天起步。现在是业务方自己打开网页输入问题，5 秒出图。这背后核心是 AI 做了"自然语言到 SQL"的翻译。</div>
+  </section>
+
+  <!-- 3. 解决什么问题 -->
+  <section class="slide" data-title="痛点">
+    <p class="kicker">B — 解决什么问题</p>
+    <h2 class="h2">银行做数据分析，<br>三个老大难。</h2>
+
+    <div class="grid g3 mt-l">
+      <div class="pain">
+        <div class="icon">⏳</div>
+        <h3>报表延迟</h3>
+        <p>业务方提需求 → 数据组排期 → SQL 编写 → 校对 → 出表。决策窗口已经过了。</p>
+      </div>
+      <div class="pain">
+        <div class="icon">🔧</div>
+        <h3>SQL 门槛</h3>
+        <p>业务方不懂 SQL，数据组不熟业务。同一个问题来回沟通 3-4 轮。</p>
+      </div>
+      <div class="pain">
+        <div class="icon">📐</div>
+        <h3>口径不一</h3>
+        <p>"逾期率"在风控、运营、催收三个部门各自有各自的算法，最后报数对不上。</p>
+      </div>
+    </div>
+
+    <p class="lede mt-l" style="text-align:center;color:var(--accent);font-weight:600">XS_ABI 一次性解决这三个问题。</p>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="3" data-total="12"></span></div>
+    <div class="notes">第三页：讲三个痛点。报表延迟，SQL 门槛，口径不一致。这是银行做数据分析的老大难，年年讲年年改不完。XS_ABI 的设计目标就是把这三个问题一起解决。</div>
+  </section>
+
+  <!-- 4. 一个具体演示 -->
+  <section class="slide" data-title="演示">
+    <p class="kicker">C — 怎么用</p>
+    <h2 class="h2">看一个真实例子：<br>业务同事问问题，5 秒出结果。</h2>
+
+    <div class="card mt-l" style="background:var(--bg-soft);border-color:rgba(45,138,95,.25)">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:18px;color:var(--text-1)">
+        <span style="color:var(--accent);font-weight:700">业务同事输入：</span>
+        <span style="font-size:24px;font-weight:600">"消费贷各产品 D7 首逾率"</span>
+      </div>
+    </div>
+
+    <div class="flow mt-l">
+      <div class="step"><div class="num">01</div><div class="name">理解问题</div><div class="ex">"D7 首逾率"<br>= 哪个指标</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">02</div><div class="name">找指标</div><div class="ex">命中治理库<br>fpd_d7_rate</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">03</div><div class="name">写 SQL</div><div class="ex">自动生成<br>规范 SQL</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">04</div><div class="name">出图</div><div class="ex">柱状图<br>3 个产品</div></div>
+    </div>
+
+    <div class="grid g2 mt-l">
+      <div class="card">
+        <h4 style="color:var(--accent)">✓ 用户看到</h4>
+        <p>• 一张柱状图（CC / CL / AUTO 三根柱）<br>
+        • "命中治理指标 · certified" 绿色徽标<br>
+        • 数据口径说明（D7+ 即首次逾期 ≥ 7 天）<br>
+        • 完整 SQL 可点开看（透明）</p>
+      </div>
+      <div class="card">
+        <h4>⏱ 用时</h4>
+        <p style="font-size:38px;font-weight:800;color:var(--accent);margin:4px 0">5 秒</p>
+        <p style="font-size:14px">从输入问题到看到图表的端到端时间</p>
+      </div>
+    </div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="4" data-total="12"></span></div>
+    <div class="notes">第四页：讲一个具体例子。业务同事输入"消费贷各产品 D7 首逾率"，系统经过 4 个步骤：理解问题、找指标、写 SQL、出图。整个过程 5 秒。用户最终看到图、徽标、口径解释、可看的 SQL —— 这里强调透明性，业务方知道这个数是怎么算的。</div>
+  </section>
+
+  <!-- 5. 核心价值 -->
+  <section class="slide" data-title="核心价值">
+    <p class="kicker">D — 三个核心价值</p>
+    <h2 class="h2">为什么值得做？</h2>
+
+    <div class="grid g3 mt-l">
+      <div class="card accent">
+        <div style="font-size:48px;color:var(--accent);font-weight:800;line-height:1">1</div>
+        <h3 class="mt-s">业务自助</h3>
+        <p>报表需求不再走数据组排队。从"提需求等 2 天"变成"自己问 5 秒出"。</p>
+        <p style="color:var(--accent);font-weight:700;margin-top:12px">提效 100 倍以上</p>
+      </div>
+      <div class="card accent">
+        <div style="font-size:48px;color:var(--accent);font-weight:800;line-height:1">2</div>
+        <h3 class="mt-s">治理统一</h3>
+        <p>32 个核心业务指标全部"治理过的"，不同部门问同一个指标，得到的口径完全一致。</p>
+        <p style="color:var(--accent);font-weight:700;margin-top:12px">告别口径打架</p>
+      </div>
+      <div class="card accent">
+        <div style="font-size:48px;color:var(--accent);font-weight:800;line-height:1">3</div>
+        <h3 class="mt-s">验证可靠</h3>
+        <p>每个指标都有"标准答案"，每天自动跑一遍校对。算错一次系统立刻报警。</p>
+        <p style="color:var(--accent);font-weight:700;margin-top:12px">79 项验证全过</p>
+      </div>
+    </div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="5" data-total="12"></span></div>
+    <div class="notes">第五页：核心价值三条。业务自助、治理统一、验证可靠。这是给业务领导看最重要的页：他们关心的不是技术多牛，而是这个东西能给业务带来什么。</div>
+  </section>
+
+  <!-- 6. 整体架构 -->
+  <section class="slide" data-title="整体架构">
+    <p class="kicker">E — 怎么搭起来的</p>
+    <h2 class="h2">系统分 5 层，<br>各司其职。</h2>
+
+    <div class="arch">
+      <div class="layer">
+        <div class="num">①</div>
+        <div class="name">前端页面<span class="en">Frontend</span></div>
+        <div class="desc">业务同事看到的网页：输入框 + 结果展示（表格/图表/SQL 三个视图）+ 数据字典。</div>
+      </div>
+      <div class="layer highlight">
+        <div class="num">②</div>
+        <div class="name">AI 智能体<span class="en">Agents</span></div>
+        <div class="desc"><b>系统的大脑</b>。理解问题 → 找指标 → 写 SQL → 校验 → 出图，5 个 AI Agent 接力完成。</div>
+      </div>
+      <div class="layer">
+        <div class="num">③</div>
+        <div class="name">语义层<span class="en">Semantic Layer</span></div>
+        <div class="desc">业务知识库：6 个业务域、32 个治理指标、所有同义词。<b>"逾期率"在这里只有一个定义。</b></div>
+      </div>
+      <div class="layer">
+        <div class="num">④</div>
+        <div class="name">数据层<span class="en">Data</span></div>
+        <div class="desc">银行的"账本"：13 张原始表 + 6 张加工宽表（贷款 / 申请 / 还款 / 首逾 / 在逾 / 授信）。</div>
+      </div>
+      <div class="layer">
+        <div class="num">⑤</div>
+        <div class="name">大模型<span class="en">LLM</span></div>
+        <div class="desc">DeepSeek / 通义千问等大模型。仅在 AI Agent 调用时被使用，不直接接触数据。</div>
+      </div>
+    </div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="6" data-total="12"></span></div>
+    <div class="notes">第六页：整体架构。这页最关键，要讲清 5 层。重点强调第 2 层"AI 智能体"是大脑，第 3 层"语义层"是治理的核心。第 5 层 LLM 不直接碰数据，业务领导关心的数据安全这里强调一下。</div>
+  </section>
+
+  <!-- 7. 数据底座 -->
+  <section class="slide" data-title="数据底座">
+    <p class="kicker">F — 数据底座</p>
+    <h2 class="h2">银行的"账本"+ 我们的"加工台"。</h2>
+
+    <div class="grid g2 mt-l">
+      <div class="card">
+        <h3>📒 13 张原始表（账本）</h3>
+        <p class="dim mt-s">客户 / 申请 / 贷款 / 还款 / 模型评分 / 策略决策 / 催收 / 监控 / 授信</p>
+        <ul style="margin-top:12px;padding-left:18px;color:var(--text-2);font-size:14px;line-height:1.8">
+          <li><b>1 万</b>客户 · <b>5 万</b>申请</li>
+          <li><b>1 万</b>笔贷款 · <b>11.7 万</b>每日快照</li>
+          <li><b>9.8 万</b>还款记录 · <b>1.5 万</b>授信</li>
+        </ul>
+      </div>
+      <div class="card" style="background:var(--surface-2);border-color:rgba(45,138,95,.3)">
+        <h3 style="color:var(--accent)">🍳 6 张宽表（加工台）</h3>
+        <p class="dim mt-s">把分散的字段拼到一起，<br>查询效率与正确性双提升。</p>
+        <table class="tbl mt-s" style="font-size:13px">
+          <tr><td>放款宽表</td><td><b>18</b> 列</td></tr>
+          <tr><td>申请宽表</td><td><b>17</b> 列</td></tr>
+          <tr><td>还款宽表</td><td><b>16</b> 列</td></tr>
+          <tr><td>首逾宽表</td><td><b>17</b> 列（D1/D7/D30）</td></tr>
+          <tr><td>在逾宽表</td><td><b>15</b> 列（5/7 段）</td></tr>
+          <tr><td>授信宽表</td><td><b>16</b> 列</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <p class="lede mt-l" style="text-align:center"><b>关键意义</b>：以前要查"消费贷客户的 D7 首逾率"得 JOIN 5 张表，现在直接查首逾宽表，1 行 SQL 搞定。</p>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="7" data-total="12"></span></div>
+    <div class="notes">第七页：数据底座。13 张原始表是银行业务系统沉淀下来的"账本"，每张表只装一类数据。我们做的工作是搭了 6 张"宽表"——把分散在多张表的字段拼到一起，类似把分散食材摆到加工台上。这是 Phase 4f 的核心交付。</div>
+  </section>
+
+  <!-- 8. AI Agent 接力 -->
+  <section class="slide" data-title="AI Agent 接力">
+    <p class="kicker">G — AI 大脑怎么工作</p>
+    <h2 class="h2">5 个 AI Agent 接力，<br>每个干一件事。</h2>
+
+    <div class="flow mt-l" style="grid-template-columns:repeat(11,1fr)">
+      <div class="step"><div class="num">01</div><div class="name">理解</div><div class="ex">中文问题<br>→ 结构化意图</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">02</div><div class="name">链接</div><div class="ex">模糊词匹配<br>到规范名</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">03</div><div class="name">写 SQL</div><div class="ex">A 路径优先<br>C 路径兜底</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">04</div><div class="name">校验</div><div class="ex">语法 / 安全<br>白名单</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">05</div><div class="name">执行</div><div class="ex">DuckDB<br>跑出结果</div></div>
+      <div class="arr">→</div>
+      <div class="step"><div class="num">06</div><div class="name">出图</div><div class="ex">智能选图<br>表/折/柱/饼</div></div>
+    </div>
+
+    <div class="grid g2 mt-xl">
+      <div class="card soft">
+        <h4 style="color:var(--accent)">✓ A 路径（白盒）</h4>
+        <p>命中 32 个治理指标 → Python 模板拼 SQL → 100% 准确，毫秒级</p>
+      </div>
+      <div class="card soft">
+        <h4>C 路径（兜底）</h4>
+        <p>陌生问题 → LLM 写 SQL → 校验沙盒检查 → 1-3 秒，约 85% 准确</p>
+      </div>
+    </div>
+
+    <p class="lede mt-l" style="text-align:center"><span class="tag accent">A 路径覆盖率 ~95%</span> · 大多数业务问题走"白盒模板"，准确性有保障</p>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="8" data-total="12"></span></div>
+    <div class="notes">第八页：AI 大脑工作过程。5 个步骤：理解 → 链接 → 写 SQL → 校验 → 执行 → 出图。重点强调 A/C 双路径：A 路径是白盒，95% 的常见问题走 A，准确性可控；C 路径是 LLM 兜底，处理陌生问题。这两个路径的设计是系统稳定的关键。</div>
+  </section>
+
+  <!-- 9. 治理与质量 -->
+  <section class="slide" data-title="治理与质量">
+    <p class="kicker">H — 治理与质量</p>
+    <h2 class="h2">不出错才能让人敢用。</h2>
+
+    <div class="big-stat mt-l">
+      <div class="item">
+        <div class="num">32</div>
+        <div class="lbl">治理指标<br><span class="dim">每个有标准 SQL</span></div>
+      </div>
+      <div class="item">
+        <div class="num">79/79</div>
+        <div class="lbl">自动验证<br><span class="dim">每个指标的标准答案</span></div>
+      </div>
+      <div class="item">
+        <div class="num">8</div>
+        <div class="lbl">语义层规则<br><span class="dim">命名 / 引用 / 同义词</span></div>
+      </div>
+      <div class="item">
+        <div class="num">426</div>
+        <div class="lbl">单元测试<br><span class="dim">代码改动自动跑</span></div>
+      </div>
+    </div>
+
+    <div class="grid g3 mt-xl">
+      <div class="card soft">
+        <h4>📊 指标治理</h4>
+        <p>每个指标都有：业务定义 / 计算口径 / 适用维度 / 责任人 / 版本号。修改要走流程。</p>
+      </div>
+      <div class="card soft">
+        <h4>🛡️ SQL 沙盒</h4>
+        <p>LLM 生成的 SQL 全部走校验：禁止 DROP / 表白名单 / 字段白名单 / 语法解析。</p>
+      </div>
+      <div class="card soft">
+        <h4>🔁 每日回归</h4>
+        <p>79 个"标准答案"每次构建自动跑一遍。算错就报警，不上生产。</p>
+      </div>
+    </div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="9" data-total="12"></span></div>
+    <div class="notes">第九页：治理与质量。这是业务领导最关心的——这个系统会不会算错？我们的回答：32 个指标全部"治理过"、79 项标准答案每天回归校对、8 条语义规则保命名一致、426 个单元测试保代码不跑偏。多重保障，不敢用错。</div>
+  </section>
+
+  <!-- 10. 当前进度 -->
+  <section class="slide" data-title="当前进度">
+    <p class="kicker">I — 当前进度</p>
+    <h2 class="h2">从原型到可演示，<br>已走过 6 个阶段。</h2>
+
+    <div class="stack mt-l">
+      <div class="progress-row done"><div class="name">Phase 1-3</div><div class="bar"><div class="fill" style="width:100%"></div></div><div class="pct">语义层 / 前端 / LLM</div></div>
+      <div class="progress-row done"><div class="name">Phase 4a-b</div><div class="bar"><div class="fill" style="width:100%"></div></div><div class="pct">A 路径 / 校验</div></div>
+      <div class="progress-row done"><div class="name">Phase 4c</div><div class="bar"><div class="fill" style="width:100%"></div></div><div class="pct">语义库扩充</div></div>
+      <div class="progress-row done"><div class="name">Phase 4d</div><div class="bar"><div class="fill" style="width:100%"></div></div><div class="pct">Vintage 矩阵</div></div>
+      <div class="progress-row done"><div class="name">Phase 4e</div><div class="bar"><div class="fill" style="width:100%"></div></div><div class="pct">演示打磨 / KPI 概览</div></div>
+      <div class="progress-row done"><div class="name">Phase 4f</div><div class="bar"><div class="fill" style="width:100%"></div></div><div class="pct">底表库 / +13 指标</div></div>
+    </div>
+
+    <div class="card mt-xl" style="background:var(--surface-2);border-color:rgba(45,138,95,.3)">
+      <h4 style="color:var(--accent)">📌 Phase 4f 这一阶段做了什么</h4>
+      <p>新建 6 张业务宽表（放款 / 申请 / 还款 / 首逾 / 在逾 / 授信），新增 13 个治理指标（D1/D7/D30 首逾、在逾分布、授信使用率等），AI 准确率从 ~50% 提升到 ~95%。<b>从"能跑"到"对业务领导能展示"。</b></p>
+    </div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="10" data-total="12"></span></div>
+    <div class="notes">第十页：进度条。1 到 4f 共 6 个阶段全部完成。重点讲 4f：6 张宽表 + 13 个新指标 + AI 准确率从 50% 到 95%。这个阶段的关键是从"能跑"做到"敢拿出来给业务领导看"。</div>
+  </section>
+
+  <!-- 11. 下一步 -->
+  <section class="slide" data-title="下一步">
+    <p class="kicker">J — 下一步规划</p>
+    <h2 class="h2">下个阶段：<br>做一套"能上生产"的标准。</h2>
+
+    <div class="grid g3 mt-l">
+      <div class="card">
+        <h3>🎯 Benchmark 30 题</h3>
+        <p class="mt-s">收集 30 个业务方真实问题，建立准确率基线。每次系统升级跑一遍，准确率不降。</p>
+        <span class="tag accent mt-m">核心交付物</span>
+      </div>
+      <div class="card">
+        <h3>📚 Golden SQL 库</h3>
+        <p class="mt-s">把"标准答案"的 SQL 全部沉淀成库，业务校对后归档。新指标按这个库训练。</p>
+        <span class="tag mt-m">2-3 周</span>
+      </div>
+      <div class="card">
+        <h3>👥 业务试点</h3>
+        <p class="mt-s">挑 3-5 位业务同事先用起来，收集反馈。两周一轮迭代。</p>
+        <span class="tag mt-m">需要业务侧支持</span>
+      </div>
+    </div>
+
+    <div class="card mt-xl" style="border-left:3px solid var(--warn)">
+      <h4>⚠️ 需要的支持</h4>
+      <p style="margin-top:6px">• 业务方派 1-2 位同事配合 benchmark 收集与试点 / • 数据团队对接生产口径 / • 法务侧确认数据使用合规边界</p>
+    </div>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="11" data-total="12"></span></div>
+    <div class="notes">第十一页：下一步规划。三个事：Benchmark 30 题做基线、Golden SQL 库做积累、业务试点拿真实反馈。明确说出我们需要业务领导给的支持：派人、数据接生产、法务边界。这是争取资源的关键页。</div>
+  </section>
+
+  <!-- 12. 结语 -->
+  <section class="slide" data-title="Q&amp;A">
+    <p class="kicker">谢谢</p>
+    <h1 class="h1 anim-fade-up" data-anim="fade-up">让数据查询<br>像问问题<span style="background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">一样简单</span>。</h1>
+    <p class="lede mt-l">XS_ABI 当前阶段交付完成，<br>欢迎业务领导提问、批评、给建议。</p>
+
+    <div class="grid g4 mt-xl">
+      <div class="kpi good"><div class="label">阶段</div><div class="value">4f</div><div class="sub">已完成</div></div>
+      <div class="kpi"><div class="label">治理指标</div><div class="value">32<span class="unit">个</span></div><div class="sub">本周新增 13 个</div></div>
+      <div class="kpi good"><div class="label">A 路径覆盖</div><div class="value">~95<span class="unit">%</span></div><div class="sub">从 ~50% 提升</div></div>
+      <div class="kpi"><div class="label">质量回归</div><div class="value">79/79</div><div class="sub">全部通过</div></div>
+    </div>
+
+    <p style="text-align:center;color:var(--text-3);margin-top:48px;font-size:14px">
+      🎤 <b>Q&A</b> &nbsp;·&nbsp; 演示地址：<span class="mono">localhost:8080</span> &nbsp;·&nbsp; 文档：<span class="mono">docs/superpowers/specs/</span>
+    </p>
+    <div class="deck-footer"><span>XS_ABI · 阶段汇报</span><span class="slide-number" data-current="12" data-total="12"></span></div>
+    <div class="notes">最后一页：Q&A。再把核心数字过一遍：4f 完成、32 指标、A 路径 95%、79/79 全过。然后开放提问。预期会被问的问题：1) 准确率怎么保证；2) 数据安全；3) 谁来维护语义库；4) 什么时候能上生产。准备好简短回答。</div>
+  </section>
+
+</div>
+<script src="assets/runtime.js"></script>
+<script src="assets/animations/fx-runtime.js"></script>
+</body>
+</html>

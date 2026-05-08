@@ -60,8 +60,8 @@ def test_update_preserves_other_sections():
 
 
 def test_mask_api_key():
-    # last 4 chars of "sk-fake-test-key-DEMOFAKE" are "U1ZZ"
-    assert mask_api_key("sk-fake-test-key-DEMOFAKE") == "sk-X...U1ZZ"
+    # last 4 chars of "sk-fake-test-key-DEMOFAKE" are "FAKE"
+    assert mask_api_key("sk-fake-test-key-DEMOFAKE") == "sk-f...FAKE"
     assert mask_api_key("") == ""
     assert mask_api_key("short") == "***"
 

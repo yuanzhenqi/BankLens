@@ -18,7 +18,7 @@ _SETTINGS_PATH = Path("data/settings.json")
 
 class LLMSettings(BaseModel):
     model: str = "glm-5.1"
-    base_url: str = "https://api.example.com/v1"
+    base_url: str = "https://api.openai.com/v1"
     api_key: str = ""           # 编辑时含完整值；持久化也存原文（与 .env 一致）
     timeout: int = Field(default=30, ge=5, le=300)
     max_retries: int = Field(default=2, ge=0, le=5)
@@ -50,7 +50,7 @@ def _load_from_env() -> AppSettings:
     return AppSettings(
         llm=LLMSettings(
             model=os.environ.get("LLM_MODEL", "glm-5.1"),
-            base_url=os.environ.get("LLM_BASE_URL", "https://api.example.com/v1"),
+            base_url=os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1"),
             api_key=os.environ.get("LLM_API_KEY", ""),
             timeout=int(os.environ.get("LLM_TIMEOUT", "30")),
             max_retries=int(os.environ.get("LLM_MAX_RETRIES", "2")),
