@@ -10,6 +10,15 @@ LOAN_FILTER_VALUES = MappingProxyType({
     "region": frozenset({"华东", "华中", "华北", "华南", "西南"}),
 })
 
+# 放款宽表（dwm_disbursement）合法过滤值（Phase 4f 迁移，含 customer 维度）
+DISBURSEMENT_FILTER_VALUES = MappingProxyType({
+    "product_type": frozenset({"CC", "CL", "AUTO"}),
+    "channel": frozenset({"app", "branch", "third_party"}),
+    "region": frozenset({"华东", "华中", "华北", "华南", "西南"}),
+    "income_level": frozenset({"low", "mid", "high"}),
+    "age_bin": frozenset({"<25", "25-35", "35-45", "45-55", "55+"}),
+})
+
 # 申请表（dwd_loan_apply）— 没 region；channel/product_type 同贷款表
 APPLY_FILTER_VALUES = MappingProxyType({
     "product_type": frozenset({"CC", "CL", "AUTO"}),

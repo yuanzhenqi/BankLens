@@ -1,4 +1,4 @@
-"""reject_rate composer."""
+"""reject_rate composer (Phase 4f: dwm_application 宽表)."""
 from __future__ import annotations
 
 import duckdb
@@ -15,12 +15,13 @@ def db_path() -> Path:
 
 
 def test_scalar(db_path):
+    # Phase 4f M3: reject_rate migrated to dwm_application
     intent = ParsedIntent(
         metrics=["reject_rate"],
         time_range={"start": "2026-03-01", "end": "2026-03-31"},
     )
     sql = compose(intent)
-    assert "FROM dwd_loan_apply" in sql
+    assert "FROM dwm_application" in sql
     assert "REJECTED" in sql
     assert "PENDING" in sql
     assert "apply_date" in sql

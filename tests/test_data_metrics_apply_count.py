@@ -15,13 +15,14 @@ def db_path() -> Path:
 
 
 def test_scalar(db_path):
+    # Phase 4f M3: apply_count migrated to dwm_application, COUNT(DISTINCT apply_id)
     intent = ParsedIntent(
         metrics=["apply_count"],
         time_range={"start": "2026-03-01", "end": "2026-03-31"},
     )
     sql = compose(intent)
-    assert "COUNT(*)" in sql
-    assert "FROM dwd_loan_apply" in sql
+    assert "COUNT(DISTINCT apply_id)" in sql
+    assert "FROM dwm_application" in sql
     with duckdb.connect(str(db_path), read_only=True) as con:
         rows = con.execute(sql).fetchall()
     assert rows[0][0] >= 0

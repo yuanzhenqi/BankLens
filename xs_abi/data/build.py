@@ -1,4 +1,4 @@
-"""8 步造数编排入口：串联所有 generator，输出到 DuckDB 文件.
+"""造数编排入口：串联所有 generator，输出到 DuckDB 文件.
 
 流程（顺序要求）：
   1. customers 维度
@@ -11,6 +11,9 @@
   8. loans + repayment 贷款生命周期（依赖 applies + scores + customers, hazard 规则）
   9. collections 催收（从 snapshot 抽 M1 入催事件）
   10. monitor 日报（独立，仅依赖 cfg）
+  11. 授信表（依赖 customers + loans 派生 used_amount）
+  12. 反欺诈识别（每笔 apply 都过）
+  13. 拒绝原因（依赖 fraud 输出 + applies 状态）
 
 RNG 消费顺序固定. 确定性：同一 seed + 同一 config 生成完全相同文件.
 """
@@ -25,15 +28,24 @@ import pandas as pd
 from xs_abi.data.config import load_config
 from xs_abi.data.generators.applies import gen_applies
 from xs_abi.data.generators.collections import gen_collections
+from xs_abi.data.generators.credit_grant import gen_credit_grant
+from xs_abi.data.generators.customer_rating import gen_customer_rating
 from xs_abi.data.generators.customers import gen_customers
 from xs_abi.data.generators.decisions import gen_decisions
 from xs_abi.data.generators.features import gen_features
+from xs_abi.data.generators.fraud_detection import gen_fraud_detection
 from xs_abi.data.generators.loans import gen_loans
 from xs_abi.data.generators.monitor import gen_monitor
 from xs_abi.data.generators.products import gen_products
+from xs_abi.data.generators.reject_reason import gen_reject_reason
 from xs_abi.data.generators.scores import gen_scores
+from xs_abi.data.generators.static_dictionaries import (
+    get_credit_rules, get_drawdown_rules, get_feature_variables,
+    get_fraud_types, get_models, get_rating_grades, get_reject_reasons,
+)
 from xs_abi.data.generators.tags import gen_customer_tags
 from xs_abi.data.schema import create_schema
+from xs_abi.data.views import create_dwm_views, load_registry
 
 
 _OVERDUE_M1_DAYS = 30  # 首次入催时 overdue_days 的值
@@ -91,6 +103,18 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         # 10: 模型监控（独立于 scores 数据，仅用 cfg 注入 KS 衰减）
         monitor = gen_monitor(scores, cfg, rng)
 
+        # 11: 授信表（依赖 customers + loans 派生 used_amount）
+        credit_grants = gen_credit_grant(customers, snapshot, cfg.credit_grant, rng)
+
+        # 12: 反欺诈识别（每笔 apply 都过）
+        fraud_detect = gen_fraud_detection(applies, rng)
+
+        # 13: 拒绝原因（依赖 fraud 输出 + applies 状态）
+        reject_reasons = gen_reject_reason(applies, fraud_detect, rng)
+
+        # 14: 客户评级（依赖 applies + scores + snapshot 取首贷）
+        customer_ratings = gen_customer_rating(applies, scores, snapshot, rng)
+
         # 写入 DuckDB（按 DDL 顺序）
         _insert(con, "dim_customer", customers)
         _insert(con, "dim_customer_tag", tags)
@@ -104,6 +128,21 @@ def build(config_path: Path, output_path: Path, seed: int | None = None) -> None
         _insert(con, "dwd_collection_case", cases)
         _insert(con, "dwd_collection_action", actions)
         _insert(con, "dws_model_monitor_daily", monitor)
+        _insert(con, "dwd_credit_grant", credit_grants)
+        _insert(con, "dim_fraud_type", get_fraud_types())
+        _insert(con, "dwd_fraud_detection", fraud_detect)
+        _insert(con, "dim_reject_reason", get_reject_reasons())
+        _insert(con, "dwd_reject_reason", reject_reasons)
+        _insert(con, "dim_credit_rule", get_credit_rules())
+        _insert(con, "dim_rating_grade", get_rating_grades())
+        _insert(con, "dwd_customer_rating", customer_ratings)
+        _insert(con, "dim_drawdown_rule", get_drawdown_rules())
+        _insert(con, "dim_feature_variable", get_feature_variables())
+        _insert(con, "dim_model", get_models())
+
+        # dwm 宽表层（按 _registry.yml 顺序 CREATE OR REPLACE VIEW）
+        registry = load_registry(Path("semantic/views/_registry.yml"))
+        create_dwm_views(con, registry, Path("semantic/views"))
 
     except Exception:
         con.close()

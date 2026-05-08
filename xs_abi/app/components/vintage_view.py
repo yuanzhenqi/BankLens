@@ -144,6 +144,14 @@ def _render_multiples(columns, rows, segments, view_mode):
     cols_per_row = 2 if n <= 4 else 3
     rows_count = (n + cols_per_row - 1) // cols_per_row
 
+    # 动态高度：少 panel 给更多空间
+    if n <= 4:
+        panel_height = 380
+    elif n <= 6:
+        panel_height = 320
+    else:
+        panel_height = 280
+
     with ui.column().classes("w-full"):
         for i in range(rows_count):
             with ui.row().classes("w-full"):
@@ -157,8 +165,8 @@ def _render_multiples(columns, rows, segments, view_mode):
                             f"font-weight: bold; color: {COLORS['text']};"
                         )
                         if view_mode == "heatmap":
-                            opt = _heatmap_option(columns, rows, selected_segment=seg)
-                            ui.echart(opt).classes("w-full").style("height: 280px;")
+                            opt = _heatmap_option(columns, rows, selected_segment=seg, compact=True)
+                            ui.echart(opt).classes("w-full").style(f"height: {panel_height}px;")
                         else:
                             seg_rows = [r for r in rows if str(r[2]) == seg]
                             ui.label(f"{len(seg_rows)} 行（table 视图）").style(

@@ -110,8 +110,19 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
             "expected_value": round(float(val), 4),
             "tolerance": 0.02,
         })
-    # 加 model_v1 / model_v3 各 1 个新切片
-    for model in ["model_v1", "model_v3"]:
+    # model_v3 现在真实有数据（Phase 4g scores.py 多模型支持），必须有切片
+    filters_v3 = {"stat_date": "2026-03-31", "model_name": "model_v3"}
+    sql = METRIC_SQL["model_ks"](filters_v3)
+    row = con.execute(sql).fetchone()
+    val = row[0] if row and row[0] is not None else 0.0
+    known_values.append({
+        "metric": "model_ks",
+        "filters": filters_v3,
+        "expected_value": round(float(val), 4),
+        "tolerance": 0.02,
+    })
+    # model_v1 稳定，继续 try/except（DEPRECATED 状态，monitor 仍有数据）
+    for model in ["model_v1"]:
         filters = {"stat_date": "2026-03-31", "model_name": model}
         try:
             sql = METRIC_SQL["model_ks"](filters)
@@ -120,7 +131,6 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
         except Exception:
             val = None
         if val is None:
-            # 造数侧可能没该模型数据，跳过
             continue
         known_values.append({
             "metric": "model_ks",
@@ -268,6 +278,121 @@ def generate_manifest(db_path: Path, output_path: Path, seed: int) -> None:
                 "expected_value": round(float(val), 4),
                 "tolerance": 0.05,
             })
+
+    # === Phase 4f: dwm 宽表新 metric ===
+    # disbursement_customer_count（总数 + 各 product_type）
+    for filters in [{}, {"product_type": "CL"}, {"product_type": "AUTO"}]:
+        try:
+            sql = METRIC_SQL["disbursement_customer_count"](filters)
+            val = con.execute(sql).fetchone()[0] or 0
+        except Exception:
+            continue
+        known_values.append({
+            "metric": "disbursement_customer_count",
+            "filters": filters,
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+
+    # first_disbursement_customer_count（4 月）
+    for month in ("2025-07", "2025-10", "2026-01", "2026-03"):
+        try:
+            sql = METRIC_SQL["first_disbursement_customer_count"]({"month": month})
+            val = con.execute(sql).fetchone()[0] or 0
+        except Exception:
+            continue
+        known_values.append({
+            "metric": "first_disbursement_customer_count",
+            "filters": {"month": month},
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+
+    # avg_loan_amount（4 月）
+    for month in ("2025-07", "2025-10", "2026-01", "2026-03"):
+        try:
+            sql = METRIC_SQL["avg_loan_amount"]({"month": month})
+            val = con.execute(sql).fetchone()[0] or 0.0
+        except Exception:
+            continue
+        known_values.append({
+            "metric": "avg_loan_amount",
+            "filters": {"month": month},
+            "expected_value": round(float(val), 2),
+            "tolerance": 100.0,
+        })
+
+    # fpd_d{1,7,30}_rate（总 + CL）
+    for vmetric in ("fpd_d1_rate", "fpd_d7_rate", "fpd_d30_rate"):
+        for filters in [{}, {"product_type": "CL"}]:
+            try:
+                sql = METRIC_SQL[vmetric](filters)
+                val = con.execute(sql).fetchone()[0] or 0.0
+            except Exception:
+                continue
+            known_values.append({
+                "metric": vmetric,
+                "filters": filters,
+                "expected_value": round(float(val), 4),
+                "tolerance": 0.01,
+            })
+
+    # current_overdue_count（总 + 3 段 stage）
+    for filters in [{}, {"overdue_stage_basic": "M1"}, {"overdue_stage_basic": "M3"}]:
+        try:
+            sql = METRIC_SQL["current_overdue_count"](filters)
+            val = con.execute(sql).fetchone()[0] or 0
+        except Exception:
+            continue
+        known_values.append({
+            "metric": "current_overdue_count",
+            "filters": filters,
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+
+    # overdue_balance（总数）
+    try:
+        sql = METRIC_SQL["overdue_balance"]({})
+        val = con.execute(sql).fetchone()[0] or 0.0
+        known_values.append({
+            "metric": "overdue_balance",
+            "filters": {},
+            "expected_value": round(float(val), 2),
+            "tolerance": 100.0,
+        })
+    except Exception:
+        pass
+
+    # credit_grant_amount + credit_utilization（总 + 3 product_type）
+    for vmetric in ("credit_grant_amount", "credit_utilization"):
+        for filters in [{}, {"product_type": "CC"}, {"product_type": "CL"}, {"product_type": "AUTO"}]:
+            try:
+                sql = METRIC_SQL[vmetric](filters)
+                val = con.execute(sql).fetchone()[0] or 0.0
+            except Exception:
+                continue
+            tolerance = 0.01 if vmetric == "credit_utilization" else 100.0
+            precision = 4 if vmetric == "credit_utilization" else 2
+            known_values.append({
+                "metric": vmetric,
+                "filters": filters,
+                "expected_value": round(float(val), precision),
+                "tolerance": tolerance,
+            })
+
+    # credit_grant_count (总数)
+    try:
+        sql = METRIC_SQL["credit_grant_count"]({})
+        val = con.execute(sql).fetchone()[0] or 0
+        known_values.append({
+            "metric": "credit_grant_count",
+            "filters": {},
+            "expected_value": float(val),
+            "tolerance": 1.0,
+        })
+    except Exception:
+        pass
 
     con.close()
 

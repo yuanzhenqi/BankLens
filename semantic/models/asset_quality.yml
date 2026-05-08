@@ -63,6 +63,124 @@ datasources:
       - { name: period_no, type: int }
       - { name: repayment_type, type: string, description: "normal/early/overdue" }
 
+  - name: dwm_disbursement
+    type: duckdb
+    entity: loan
+    description: "放款宽表（Phase 4f） — 一行一笔放款，含 customer/product 维度"
+    grain: loan
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: disbursement_date, type: date }
+      - { name: disbursement_amount, type: "decimal(18,2)" }
+      - { name: disbursement_month, type: string }
+      - { name: disbursement_quarter, type: string }
+      - { name: loan_status, type: string }
+      - { name: term_months, type: int }
+      - { name: interest_rate, type: "decimal(6,4)" }
+      - { name: product_type, type: string }
+      - { name: product_name, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+      - { name: is_first_loan, type: boolean }
+
+  - name: dwm_fpd
+    type: duckdb
+    entity: loan
+    description: "首逾宽表（Phase 4f）— 一行一笔贷款，含 D1/D7/D30 首逾日期"
+    grain: loan
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: disbursement_date, type: date }
+      - { name: disbursement_month, type: string }
+      - { name: first_fpd1_date, type: date }
+      - { name: first_fpd7_date, type: date }
+      - { name: first_fpd30_date, type: date }
+      - { name: mob_at_fpd1, type: int }
+      - { name: mob_at_fpd7, type: int }
+      - { name: mob_at_fpd30, type: int }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+
+  - name: dwm_current_overdue
+    type: duckdb
+    entity: loan
+    description: "在逾宽表（Phase 4f）— 一行一笔贷款的最新快照，含 5/7 段 stage"
+    grain: loan
+    fields:
+      - { name: loan_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: snapshot_date, type: date }
+      - { name: is_currently_overdue, type: boolean }
+      - { name: overdue_days, type: int }
+      - { name: overdue_balance, type: "decimal(18,2)" }
+      - { name: principal_balance, type: "decimal(18,2)" }
+      - { name: overdue_stage_basic, type: string }
+      - { name: overdue_stage_fine, type: string }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+
+  - name: dwm_application
+    type: duckdb
+    entity: apply
+    description: "申请宽表（Phase 4f）— 一行一笔申请，含 customer/score/strategy 维度"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: apply_date, type: date }
+      - { name: apply_month, type: string }
+      - { name: apply_amount, type: "decimal(18,2)" }
+      - { name: apply_status, type: string }
+      - { name: strategy_decision, type: string }
+      - { name: latest_score, type: "decimal(8,4)" }
+      - { name: score_bin, type: string }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+      - { name: is_first_apply, type: boolean }
+
+  - name: dwm_credit_line
+    type: duckdb
+    entity: customer
+    description: "授信宽表（Phase 4f）— 一行一笔授信，含 utilization_rate"
+    grain: customer_product
+    fields:
+      - { name: grant_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: product_type, type: string }
+      - { name: credit_limit, type: "decimal(18,2)" }
+      - { name: used_amount, type: "decimal(18,2)" }
+      - { name: available_amount, type: "decimal(18,2)" }
+      - { name: utilization_rate, type: "decimal(8,4)" }
+      - { name: grant_date, type: date }
+      - { name: expire_date, type: date }
+      - { name: status, type: string }
+      - { name: grant_month, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+
 dimensions:
   - name: product_type
     label: "产品类型"
@@ -128,6 +246,76 @@ dimensions:
       - { value: early, label: 提前还款, aliases: [提前还款, 提前结清] }
       - { value: overdue, label: 逾期还款 }
 
+  - name: disbursement_month
+    label: "放款月份字段"
+    synonyms: [disbursement_month]
+    source:
+      datasource: dwm_disbursement
+      field: disbursement_month
+    type: time
+    grains: [month]
+    default_grain: month
+
+  - name: apply_month
+    label: "申请月份"
+    synonyms: [申请月]
+    source:
+      datasource: dwm_application
+      field: apply_month
+    type: time
+    grains: [month]
+    default_grain: month
+
+  - name: overdue_stage_basic
+    label: "在逾阶段（5 段）"
+    synonyms: [在逾阶段, 逾期阶段, 5段阶段, basic stage]
+    source:
+      datasource: dwm_current_overdue
+      field: overdue_stage_basic
+    type: categorical
+    values:
+      - { value: M0, label: "M0 不逾期" }
+      - { value: M1, label: "M1 (1-30天)" }
+      - { value: M2, label: "M2 (31-60天)" }
+      - { value: M3, label: "M3 (61-90天)" }
+      - { value: "M3+", label: "M3+ (90天以上)" }
+
+  - name: overdue_stage_fine
+    label: "在逾阶段（7 段）"
+    synonyms: [在逾阶段细分, 逾期阶段细分, 7段阶段, fine stage]
+    source:
+      datasource: dwm_current_overdue
+      field: overdue_stage_fine
+    type: categorical
+    values:
+      - { value: M0, label: "M0 不逾期" }
+      - { value: M1, label: "M1 (1-30天)" }
+      - { value: M2, label: "M2 (31-60天)" }
+      - { value: M3, label: "M3 (61-90天)" }
+      - { value: M4, label: "M4 (91-120天)" }
+      - { value: M5, label: "M5 (121-150天)" }
+      - { value: "M6+", label: "M6+ (150天以上)" }
+
+  - name: snapshot_date
+    label: "快照日"
+    synonyms: [在逾快照日, snapshot]
+    source:
+      datasource: dwm_current_overdue
+      field: snapshot_date
+    type: time
+    grains: [day, month]
+    default_grain: day
+
+  - name: grant_month
+    label: "授信月份"
+    synonyms: [授信月]
+    source:
+      datasource: dwm_credit_line
+      field: grant_month
+    type: time
+    grains: [month]
+    default_grain: month
+
 metrics:
   - name: overdue_rate_m3
     label: "M3+ 逾期率"
@@ -163,18 +351,17 @@ metrics:
     description: "当期新放款金额合计"
     synonyms: [放款额, 新发放贷款, 放款金额, 新增放款]
     type: simple
-    sql: "SUM(loan_amount)"
-    datasource: dws_loan_daily_snapshot
+    sql: "SUM(disbursement_amount)"
+    datasource: dwm_disbursement
     format: currency
     precision: 2
-    default_filters:
-      - "stat_date = disbursement_date"
-    valid_dimensions: [product_type, channel, region, stat_date]
+    default_filters: []
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
     valid_grains: [day, month, quarter, year]
     default_grain: month
     owner: risk_modeling@bank.com
     certified: true
-    version: "1.0"
+    version: "1.1"
 
   - name: principal_balance
     label: "在贷余额"
@@ -196,23 +383,23 @@ metrics:
 
   - name: approval_rate
     label: "审批通过率"
-    description: "通过申请数 / 总申请数"
+    description: "通过申请数 / 总申请数（排除在途 PENDING）"
     synonyms: [通过率, 审批通过率, 过件率]
     type: ratio
     numerator:
       sql: "SUM(CASE WHEN apply_status = 'APPROVED' THEN 1 ELSE 0 END)"
-      datasource: dwd_loan_apply
+      datasource: dwm_application
     denominator:
-      sql: "COUNT(*)"
-      datasource: dwd_loan_apply
+      sql: "SUM(CASE WHEN apply_status != 'PENDING' THEN 1 ELSE 0 END)"
+      datasource: dwm_application
     format: percent
     precision: 4
-    valid_dimensions: [product_type, channel, apply_date]
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, score_bin, apply_month]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
     certified: true
-    version: "1.0"
+    version: "1.1"
 
   - name: overdue_rate_m1
     label: "M1+ 逾期率"
@@ -247,20 +434,262 @@ metrics:
     description: "当期放款户均金额（按 loan_id 计）"
     synonyms: [户均放款, 平均放款, 平均借款, 户均贷款金额]
     type: simple
-    sql: "AVG(loan_amount)"
-    datasource: dws_loan_daily_snapshot
+    sql: "AVG(disbursement_amount)"
+    datasource: dwm_disbursement
     format: currency
     precision: 2
-    default_filters:
-      - "stat_date = disbursement_date"
-    valid_dimensions: [product_type, channel, region, stat_date]
+    default_filters: []
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
-    certified: false
-    version: "1.0"
+    certified: true
+    version: "1.1"
     business_rules:
       - "户均金额波动大；本 metric 仅返回均值"
+
+  - name: disbursement_customer_count
+    label: "放款客户数"
+    description: "当期放款的去重客户数"
+    synonyms: [放款人数, 放款客户, 放款用户数]
+    type: simple
+    sql: "COUNT(DISTINCT cust_id)"
+    datasource: dwm_disbursement
+    format: number
+    precision: 0
+    default_filters: []
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: first_disbursement_customer_count
+    label: "首次放款客户数"
+    description: "当期首次获得放款的客户数（is_first_loan）"
+    synonyms: [新放款客户, 首贷客户, 首次放款用户, 首贷用户数]
+    type: simple
+    sql: "COUNT(DISTINCT cust_id)"
+    datasource: dwm_disbursement
+    format: number
+    precision: 0
+    default_filters:
+      - "is_first_loan = TRUE"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d1_count
+    label: "D1+ 首逾笔数"
+    description: "首次出现 overdue_days >= 1 的笔数（per loan 唯一）"
+    synonyms: [D1首逾笔数, D1首逾, 一日首逾笔数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_fpd
+    format: number
+    precision: 0
+    default_filters:
+      - "first_fpd1_date IS NOT NULL"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d7_count
+    label: "D7+ 首逾笔数"
+    description: "首次出现 overdue_days >= 7 的笔数（per loan 唯一）"
+    synonyms: [D7首逾笔数, 七日首逾]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_fpd
+    format: number
+    precision: 0
+    default_filters:
+      - "first_fpd7_date IS NOT NULL"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d30_count
+    label: "D30+ 首逾笔数"
+    description: "首次出现 overdue_days >= 30 的笔数（per loan 唯一）"
+    synonyms: [D30首逾笔数, 30日首逾, M1首逾]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_fpd
+    format: number
+    precision: 0
+    default_filters:
+      - "first_fpd30_date IS NOT NULL"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d1_rate
+    label: "D1+ 首逾率"
+    description: "首次 overdue_days >= 1 的占比"
+    synonyms: [D1首逾率, 首日逾期率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN first_fpd1_date IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_fpd
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwm_fpd
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d7_rate
+    label: "D7+ 首逾率"
+    description: "首次 overdue_days >= 7 的占比"
+    synonyms: [D7首逾率, 七日首逾率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN first_fpd7_date IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_fpd
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwm_fpd
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fpd_d30_rate
+    label: "D30+ 首逾率"
+    description: "首次 overdue_days >= 30 的占比（M1 首逾率）"
+    synonyms: [D30首逾率, M1首逾率, 30日首逾率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN first_fpd30_date IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_fpd
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwm_fpd
+    format: percent
+    precision: 4
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, credit_score_bin, disbursement_month]
+    valid_grains: [month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: current_overdue_count
+    label: "在逾笔数"
+    description: "当前在逾笔数（snapshot 当日 overdue_days > 0）"
+    synonyms: [在逾笔数, 当前逾期笔数, 逾期笔数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_current_overdue
+    format: number
+    precision: 0
+    default_filters:
+      - "is_currently_overdue = TRUE"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, overdue_stage_basic, overdue_stage_fine]
+    valid_grains: [day, month]
+    default_grain: day
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: overdue_balance
+    label: "在逾余额"
+    description: "当前在逾贷款的本金余额合计"
+    synonyms: [在逾余额, 逾期余额, 逾期本金]
+    type: simple
+    sql: "SUM(overdue_balance)"
+    datasource: dwm_current_overdue
+    format: currency
+    precision: 2
+    default_filters:
+      - "is_currently_overdue = TRUE"
+    valid_dimensions: [product_type, channel, region, income_level, age_bin, gender, overdue_stage_basic, overdue_stage_fine]
+    valid_grains: [day, month]
+    default_grain: day
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: credit_grant_amount
+    label: "授信总额"
+    description: "ACTIVE 状态授信额度合计"
+    synonyms: [授信额度, 授信总额, 总授信, 信用额度]
+    type: simple
+    sql: "SUM(credit_limit)"
+    datasource: dwm_credit_line
+    format: currency
+    precision: 2
+    default_filters:
+      - "status = 'ACTIVE'"
+    valid_dimensions: [product_type, region, income_level, age_bin, gender, credit_score_bin, grant_month]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: credit_grant_count
+    label: "授信笔数"
+    description: "ACTIVE 状态授信记录数"
+    synonyms: [授信笔数, 授信户数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwm_credit_line
+    format: number
+    precision: 0
+    default_filters:
+      - "status = 'ACTIVE'"
+    valid_dimensions: [product_type, region, income_level, age_bin, gender, credit_score_bin, grant_month]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: credit_utilization
+    label: "授信使用率"
+    description: "已使用额度 / 总授信额度（ACTIVE）"
+    synonyms: [额度使用率, 授信使用率, 信用利用率, utilization]
+    type: ratio
+    numerator:
+      sql: "SUM(used_amount)"
+      datasource: dwm_credit_line
+    denominator:
+      sql: "SUM(credit_limit)"
+      datasource: dwm_credit_line
+    format: percent
+    precision: 4
+    default_filters:
+      - "status = 'ACTIVE'"
+    valid_dimensions: [product_type, region, income_level, age_bin, gender, credit_score_bin, grant_month]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
 
 joins: []
 
@@ -276,5 +705,17 @@ business_rules:
     applies_to: []
 
 metric_groups:
-  lending_overview: [new_loan_amount, apply_count, approval_rate]
+  lending_overview: [new_loan_amount, approval_rate]
   asset_quality_overview: [overdue_rate_m3, overdue_rate_m1, principal_balance]
+  fpd_overview:
+    - fpd_d1_rate
+    - fpd_d7_rate
+    - fpd_d30_rate
+  credit_overview:
+    - credit_grant_amount
+    - credit_grant_count
+    - credit_utilization
+  disbursement_overview:
+    - new_loan_amount
+    - disbursement_customer_count
+    - avg_loan_amount

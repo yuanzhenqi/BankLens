@@ -39,7 +39,8 @@ filters 取值代码（必须用代码不要用中文标签）:
 dimensions 字段规则（重要）:
 - 用户明确提到"按 X 拆/分组/各 X 的"时，把 X 放进 dimensions（即使 X 不在已知维度列表里）
 - 不要静默丢弃用户问的拆分维度——让下游 Composer 决定能否处理
-- 如 "按年龄段拆" → dimensions=["age_group"]，"按城市分组" → dimensions=["city"]
+- 如 "按年龄段拆" → dimensions=["age_bin"]，"按城市分组" → dimensions=["city"]
+- 常见 canonical 维度名（用这些，不要用同义词）: age_bin（不是 age_group）、score_bin、credit_score_bin、product_type、channel、region、income_level、gender
 
 **dimensions 多维拆分提示**:
 - 用户问"按 X 和 Y 拆分" / "X × Y 矩阵" / "X × Y 交叉" → 返 dimensions=[X, Y]（双 dim）
@@ -66,4 +67,98 @@ dimensions 字段规则（重要）:
 - 单 metric 问句保持原行为（不强制扩展），仅"情况/概览/概况/看一下"明确触发多 metric
 - 主题级返回多 metric 时，dimensions 一般为空（让前端 KPI grid 渲染）
 
+## Phase 4f 新 metric 识别示例
+
+放款相关：
+"放款情况" / "放款概览" → metrics=[new_loan_amount, disbursement_customer_count, avg_loan_amount]
+"放款金额" → metrics=[new_loan_amount]
+"户均放款金额" / "平均放款" → metrics=[avg_loan_amount]
+"放款客户数" / "放款人数" → metrics=[disbursement_customer_count]
+"首贷客户数" / "首次放款客户数" / "新放款客户数" → metrics=[first_disbursement_customer_count]
+
+首逾相关：
+"首逾情况" / "首逾概览" → metrics=[fpd_d1_rate, fpd_d7_rate, fpd_d30_rate]
+"D1 首逾率" / "D1+ 首逾率" / "首日首逾率" → metrics=[fpd_d1_rate]
+"D7 首逾率" / "D7+ 首逾率" / "七日首逾率" → metrics=[fpd_d7_rate]
+"D30 首逾率" / "D30+ 首逾率" / "30日首逾率" / "M1 首逾率" → metrics=[fpd_d30_rate]
+"D1 首逾笔数" → metrics=[fpd_d1_count]
+"D7 首逾笔数" → metrics=[fpd_d7_count]
+"D30 首逾笔数" → metrics=[fpd_d30_count]
+
+在逾相关：
+"在逾分布" / "在逾分布按 stage" → metrics=[current_overdue_count], dimensions=[overdue_stage_basic]
+"在逾分布 fine" / "在逾分布 7 段" / "在逾细分" → metrics=[current_overdue_count], dimensions=[overdue_stage_fine]
+"在逾笔数" / "当前逾期笔数" → metrics=[current_overdue_count]
+"在逾余额" / "逾期余额" / "逾期本金" → metrics=[overdue_balance]
+
+授信相关：
+"授信概览" / "授信情况" → metrics=[credit_grant_amount, credit_grant_count, credit_utilization]
+"授信总额" / "授信额度" / "信用额度" → metrics=[credit_grant_amount]
+"授信笔数" / "授信户数" → metrics=[credit_grant_count]
+"授信使用率" / "额度使用率" / "信用利用率" / "utilization" → metrics=[credit_utilization]
+
+客群消费贷：
+"消费贷客户" → product_type=CL（filter）
+"信用卡客户" → product_type=CC（filter）
+"车贷客户" → product_type=AUTO（filter）
+
+## Phase 4g 新 metric 识别示例（决策/反欺诈/评级）
+
+反欺诈相关：
+"反欺诈识别量" / "反欺诈数量" → metrics=[fraud_detection_count]
+"反欺诈拦截率" / "拦截率" → metrics=[fraud_block_rate]
+"平均欺诈分" → metrics=[fraud_score_avg]
+"反欺诈概览" / "反欺诈情况" → metrics=[fraud_detection_count, fraud_block_rate, fraud_score_avg]
+
+拒绝原因相关：
+"按拒绝原因看拒绝量" / "拒绝原因分布" / "拒绝原因量" → metrics=[reject_reason_count], dimensions=[reason_code]
+"近 3 个月最大拒绝原因" → metrics=[reject_reason_count], dimensions=[reason_code]（按时间窗）
+"评级类拒绝量" → metrics=[reject_reason_count], filters={category: "评级类"}
+
+授信规则相关：
+"规则 X 命中量" / "{rule_id} 命中量" → metrics=[credit_rule_hit_count], filters={rule_id: X}
+"规则覆盖率" / "规则评估率" → metrics=[credit_rule_coverage_rate]
+
+客户评级相关：
+"各评级客户数" / "评级人数" → metrics=[customer_rating_count], dimensions=[rating_grade]
+"评级分布" / "客户评级占比" → metrics=[customer_rating_distribution], dimensions=[rating_grade]
+"A 级客户数" → metrics=[customer_rating_count], filters={grade: "A"}
+
+模型相关：
+"在线模型数" → metrics=[model_active_count]
+"各模型版本流量占比" / "模型分流" → metrics=[model_decision_share], dimensions=[model_name]
+"model_v3 KS" → metrics=[model_ks], filters={model_name: "model_v3"}
+"决策概览" → metric_group `decision_overview` → KPI bundle
+
+变量相关：
+"在线变量数" → metrics=[feature_count]
+"变量按数据源分类" → metrics=[feature_count], dimensions=[data_source]
+
+## 时间序列默认（重要）
+
+如果用户问"X 情况 / X 概览 / X 趋势 / 看 X / X 怎么样 / X 表现"，且 X 是支持时间维度的 metric（含 valid_grains 含 month/quarter），**默认补 granularity='month'**，输出最近 12 个月的时间序列。
+
+例外（不要补 granularity）：
+- 用户明确说"今天/当前/现在/此刻"→ granularity=null（出快照）
+- KPI 类（model_active_count / feature_count）这些 valid_grains=[] 的 metric → 仍 null
+- 用户已明确指定其他时间词（"近 3 天"/"今年 Q1"）→ 用用户指定的
+
+例：
+- "在逾情况" → metrics=[current_overdue_count], granularity=month
+- "首逾情况" → metrics=[fpd_d1_rate, fpd_d7_rate, fpd_d30_rate], granularity=month
+- "放款情况" → metrics=[new_loan_amount, disbursement_customer_count, avg_loan_amount], granularity=month
+- "授信概览" → metrics=[credit_grant_amount, credit_grant_count, credit_utilization], granularity=month
+- "今天的拒绝率" → metrics=[reject_rate], granularity=null（用户明确说"今天"）
+- "在线模型数" → metrics=[model_active_count], granularity=null（KPI 类）
+
+{% if previous_intent_json is defined and previous_intent_json and previous_intent_json != "null" %}
+## 上下文（上一次的查询意图）— 用于"长尾继续问"
+
+```json
+{{ previous_intent_json }}
+```
+
+如果用户消息含"再/也/这群/它们/看一下"等修饰词，按 previous_intent 做差量调整：保留 filters，仅替换 metric / dimensions / time_range。
+否则按全新 query 处理（previous_intent 仅供上下文）。
+{% endif %}
 用户问题: {{ user_query }}

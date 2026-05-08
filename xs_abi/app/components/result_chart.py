@@ -10,6 +10,43 @@ from typing import Any
 from xs_abi.app.theme import COLORS
 
 
+_RATE_KEYS = ("rate", "ratio", "pct", "share", "utilization", "_distribution")
+_AMOUNT_KEYS = ("amount", "balance", "limit")
+
+
+def _format_expr(var: str, col: str) -> str:
+    """共用格式化表达式（rate/amount/count），var 是 JS 变量名."""
+    cl = (col or "").lower()
+    if any(k in cl for k in _RATE_KEYS):
+        return f"({var} * 100).toFixed(2) + '%'"
+    if any(k in cl for k in _AMOUNT_KEYS):
+        return (
+            f"{var} >= 1e6 ? '¥' + ({var}/1e6).toFixed(1) + 'M' : "
+            f"({var} >= 1e3 ? '¥' + ({var}/1e3).toFixed(1) + 'K' : '¥' + {var})"
+        )
+    return f"{var}.toLocaleString()"
+
+
+def _yaxis_formatter_js(value_col_name: str) -> str:
+    """ECharts axisLabel.formatter — 签名 (value) => string.
+
+    rate → 'X.XX%' / amount → '¥1.5M' / count → 千分位.
+    NiceGUI 约定: 须放在 ':formatter' key 上，value 是纯 JS。
+    """
+    return f"value => value == null ? '' : {_format_expr('value', value_col_name)}"
+
+
+def _label_formatter_js(value_col_name: str) -> str:
+    """ECharts series.label.formatter — 签名 (params) => string.
+
+    与 axisLabel 不同：label 的回调收到 params 对象，要 params.value。
+    """
+    return (
+        f"params => params.value == null ? '' : "
+        f"{_format_expr('params.value', value_col_name)}"
+    )
+
+
 def build_echart_option(
     columns: list[str], rows: list[list], chart_type: str,
 ) -> dict[str, Any]:
@@ -82,15 +119,20 @@ def _line_option(columns: list[str], rows: list[list]) -> dict[str, Any]:
     """折线图."""
     x_data = [str(row[0]) for row in rows]
     y_data = [row[1] if len(row) > 1 else None for row in rows]
+    value_col = columns[1] if len(columns) >= 2 else "value"
+    axis_fmt = _yaxis_formatter_js(value_col)
+    label_fmt = _label_formatter_js(value_col)
     return {
         "xAxis": {"type": "category", "data": x_data},
-        "yAxis": {"type": "value"},
+        "yAxis": {"type": "value", "axisLabel": {":formatter": axis_fmt}},
         "series": [{
             "type": "line",
             "data": y_data,
             "smooth": False,
             "lineStyle": {"color": COLORS["primary"]},
             "itemStyle": {"color": COLORS["primary"]},
+            "label": {"show": False, "position": "top", "fontSize": 10,
+                      ":formatter": label_fmt},
         }],
         "tooltip": {"trigger": "axis"},
         "grid": {"top": 20, "bottom": 40, "left": 50, "right": 20},
@@ -104,21 +146,27 @@ def _bar_option(
     if not rows:
         return {"_skip": True}
     if not stacked or len(columns) < 3:
-        # 单维 bar — 行为与重构前 byte-equal
         x_data = [str(row[0]) for row in rows]
         y_data = [row[1] if len(row) > 1 else None for row in rows]
+        value_col = columns[1] if len(columns) >= 2 else "value"
+        axis_fmt = _yaxis_formatter_js(value_col)
+        label_fmt = _label_formatter_js(value_col)
         return {
             "xAxis": {"type": "category", "data": x_data},
-            "yAxis": {"type": "value"},
+            "yAxis": {"type": "value", "axisLabel": {":formatter": axis_fmt}},
             "series": [{
                 "type": "bar",
                 "data": y_data,
                 "itemStyle": {"color": COLORS["primary"]},
+                "label": {"show": False, "position": "top", "fontSize": 10,
+                          ":formatter": label_fmt},
             }],
             "tooltip": {"trigger": "axis"},
             "grid": {"top": 20, "bottom": 40, "left": 50, "right": 20},
         }
-    # 堆叠：[dim1, dim2, value]
+    value_col = columns[2] if len(columns) >= 3 else "value"
+    axis_fmt = _yaxis_formatter_js(value_col)
+    label_fmt = _label_formatter_js(value_col)
     dim1_vals = sorted({r[0] for r in rows})
     dim2_vals = sorted({r[1] for r in rows})
     series = []
@@ -132,10 +180,12 @@ def _bar_option(
             "type": "bar",
             "stack": "total",
             "data": s_data,
+            "label": {"show": False, "position": "inside", "fontSize": 9,
+                      ":formatter": label_fmt},
         })
     return {
         "xAxis": {"type": "category", "data": [str(d) for d in dim1_vals]},
-        "yAxis": {"type": "value"},
+        "yAxis": {"type": "value", "axisLabel": {":formatter": axis_fmt}},
         "series": series,
         "legend": {"data": [str(d) for d in dim2_vals]},
         "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
@@ -217,12 +267,14 @@ def _heatmap_option(
     rows: list[list],
     selected_segment: str = "all",
     cohort_amounts: dict | None = None,
+    compact: bool = False,
 ) -> dict:
     """Vintage heatmap — cohort × MOB → dpd_rate 颜色梯度.
 
     输入 6 列 [cohort, mob, segment, dpd_rate, cohort_amount, cohort_count].
     仅渲染 segment = selected_segment 的行（默认 'all'）.
     Y 轴 cohort 倒序（最新在顶）；若传 cohort_amounts，Y 轴 label 含放款金额.
+    compact=True 用于 small multiples 场景，调小字号 + Y 轴换行.
     """
     if not rows:
         return {"_skip": True}
@@ -235,11 +287,18 @@ def _heatmap_option(
     mob_to_idx = {m: i for i, m in enumerate(mobs)}
     # Y 轴 label：cohort 日期 + 放款金额（如有）
     if cohort_amounts:
-        yaxis_labels = [
-            f"{c}  {_format_amount_compact(cohort_amounts.get(c))}"
-            if cohort_amounts.get(c) is not None else c
-            for c in cohorts
-        ]
+        if compact:
+            yaxis_labels = [
+                f"{c}\n{_format_amount_compact(cohort_amounts.get(c))}"
+                if cohort_amounts.get(c) is not None else c
+                for c in cohorts
+            ]
+        else:
+            yaxis_labels = [
+                f"{c}  {_format_amount_compact(cohort_amounts.get(c))}"
+                if cohort_amounts.get(c) is not None else c
+                for c in cohorts
+            ]
     else:
         yaxis_labels = cohorts
     # 数据点用 dict 形式，name 字段携带格式化后的百分比，label formatter 用 {b} 显示
@@ -252,6 +311,16 @@ def _heatmap_option(
             "value": [mob_to_idx[int(r[1])], cohort_to_idx[str(r[0])], rate],
             "name": f"{rate*100:.2f}%",
         })
+
+    # grid + label fontSize 按 compact 调
+    grid_cfg = (
+        {"top": 30, "bottom": 60, "left": 70, "right": 20}
+        if compact
+        else {"top": 50, "bottom": 80, "left": 100, "right": 30}
+    )
+    cell_label_fontsize = 7 if compact else 9
+    yaxis_label_fontsize = 9 if compact else 11
+
     return {
         "tooltip": {
             "position": "top",
@@ -260,19 +329,23 @@ def _heatmap_option(
                 "DPD rate: {b}"
             ),
         },
-        "grid": {"top": 50, "bottom": 80, "left": 100, "right": 30},
+        "grid": grid_cfg,
         "xAxis": {
             "type": "category",
             "data": [str(m) for m in mobs],
             "name": "MOB",
             "splitArea": {"show": True},
+            "axisLabel": {"fontSize": 9 if compact else 11},
         },
         "yAxis": {
             "type": "category",
             "data": yaxis_labels,
-            "name": "Cohort (放款金额)",
+            "name": "" if compact else "Cohort (放款金额)",
             "splitArea": {"show": True},
-            "axisLabel": {"fontSize": 11},
+            "axisLabel": {
+                "fontSize": yaxis_label_fontsize,
+                "lineHeight": 12 if compact else 14,
+            },
         },
         "visualMap": {
             "min": 0, "max": 0.10,
@@ -288,7 +361,7 @@ def _heatmap_option(
             "label": {
                 "show": True,
                 "formatter": "{b}",
-                "fontSize": 9,
+                "fontSize": cell_label_fontsize,
             },
             "emphasis": {
                 "itemStyle": {"shadowBlur": 8, "shadowColor": "rgba(0,0,0,0.3)"},
@@ -312,6 +385,18 @@ def result_chart(result: Any) -> None:
             f"color: {COLORS['text_dim']};"
         )
         return
+    # Phase 4k T2: 加中文 metric_label 作为 chart 顶部标题
+    metric_label = getattr(result, "metric_label", None)
+    if metric_label:
+        option["title"] = {
+            "text": metric_label,
+            "left": "center",
+            "top": 5,
+            "textStyle": {"fontSize": 14, "fontWeight": 600, "color": "#15302a"},
+        }
+        # 给 grid 顶部腾空间
+        if "grid" in option:
+            option["grid"]["top"] = max(option["grid"].get("top", 20), 40)
     ui.echart(option).classes("w-full").style("height: 240px;")
 
 

@@ -1,4 +1,4 @@
-"""12 张表的 DuckDB DDL."""
+"""23 张表的 DuckDB DDL."""
 from __future__ import annotations
 
 import duckdb
@@ -16,6 +16,17 @@ ALL_TABLES: list[str] = [
     "dwd_collection_case",
     "dwd_collection_action",
     "dws_model_monitor_daily",
+    "dwd_credit_grant",
+    "dim_fraud_type",
+    "dwd_fraud_detection",
+    "dim_reject_reason",
+    "dwd_reject_reason",
+    "dim_credit_rule",
+    "dim_rating_grade",
+    "dwd_customer_rating",
+    "dim_drawdown_rule",
+    "dim_feature_variable",
+    "dim_model",
 ]
 
 
@@ -146,6 +157,122 @@ CREATE TABLE IF NOT EXISTS dws_model_monitor_daily (
     auc DOUBLE,
     sample_cnt INTEGER,
     reject_rate DOUBLE
+);
+
+CREATE TABLE IF NOT EXISTS dwd_credit_grant (
+    grant_id      VARCHAR PRIMARY KEY,
+    cust_id       VARCHAR NOT NULL,
+    product_type  VARCHAR NOT NULL,
+    credit_limit  DECIMAL(18,2) NOT NULL,
+    used_amount   DECIMAL(18,2) DEFAULT 0,
+    grant_date    DATE NOT NULL,
+    expire_date   DATE,
+    status        VARCHAR NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_fraud_type (
+    fraud_type   VARCHAR PRIMARY KEY,
+    fraud_desc   VARCHAR NOT NULL,
+    category     VARCHAR NOT NULL,
+    severity     VARCHAR NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dwd_fraud_detection (
+    apply_id        VARCHAR PRIMARY KEY,
+    fraud_score     DECIMAL(6,4) NOT NULL,
+    fraud_type      VARCHAR,
+    is_flagged      BOOLEAN NOT NULL,
+    detection_date  DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_reject_reason (
+    reason_code   VARCHAR PRIMARY KEY,
+    reason_desc   VARCHAR NOT NULL,
+    category      VARCHAR NOT NULL,
+    severity      VARCHAR NOT NULL,
+    effective_date DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dwd_reject_reason (
+    apply_id      VARCHAR PRIMARY KEY,
+    reason_code   VARCHAR NOT NULL,
+    sub_reason    VARCHAR,
+    reject_date   DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_credit_rule (
+    rule_id            VARCHAR PRIMARY KEY,
+    rule_name          VARCHAR NOT NULL,
+    rule_logic         VARCHAR,
+    threshold          VARCHAR,
+    applies_to_product VARCHAR NOT NULL,
+    category           VARCHAR NOT NULL,
+    severity           VARCHAR NOT NULL,
+    owner              VARCHAR NOT NULL,
+    version            VARCHAR NOT NULL,
+    effective_date     DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_rating_grade (
+    product_type     VARCHAR NOT NULL,
+    grade            VARCHAR NOT NULL,
+    score_min        INTEGER NOT NULL,
+    score_max        INTEGER NOT NULL,
+    limit_multiplier DECIMAL(4,2) NOT NULL,
+    apr_discount     DECIMAL(6,4) NOT NULL,
+    description      VARCHAR,
+    PRIMARY KEY (product_type, grade)
+);
+
+CREATE TABLE IF NOT EXISTS dwd_customer_rating (
+    rating_id       VARCHAR PRIMARY KEY,
+    cust_id         VARCHAR NOT NULL,
+    product_type    VARCHAR NOT NULL,
+    grade           VARCHAR NOT NULL,
+    score           INTEGER,
+    model_name      VARCHAR NOT NULL,
+    model_version   VARCHAR NOT NULL,
+    rated_at        DATE NOT NULL,
+    effective_date  DATE NOT NULL,
+    expire_date     DATE
+);
+
+CREATE TABLE IF NOT EXISTS dim_drawdown_rule (
+    rule_id            VARCHAR PRIMARY KEY,
+    rule_name          VARCHAR NOT NULL,
+    rule_logic         VARCHAR,
+    threshold_default  DECIMAL(18,2),
+    applies_to_product VARCHAR NOT NULL,
+    category           VARCHAR NOT NULL,
+    severity           VARCHAR NOT NULL,
+    owner              VARCHAR NOT NULL,
+    version            VARCHAR NOT NULL,
+    effective_date     DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_feature_variable (
+    feature_name    VARCHAR PRIMARY KEY,
+    feature_label   VARCHAR NOT NULL,
+    data_source     VARCHAR NOT NULL,
+    data_type       VARCHAR NOT NULL,
+    unit            VARCHAR,
+    owner           VARCHAR NOT NULL,
+    certified       BOOLEAN NOT NULL,
+    description     VARCHAR,
+    version         VARCHAR NOT NULL,
+    effective_date  DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dim_model (
+    model_name      VARCHAR NOT NULL,
+    model_version   VARCHAR NOT NULL,
+    model_type      VARCHAR NOT NULL,
+    deploy_date     DATE NOT NULL,
+    deprecate_date  DATE,
+    status          VARCHAR NOT NULL,
+    owner           VARCHAR NOT NULL,
+    description     VARCHAR,
+    PRIMARY KEY (model_name, model_version)
 );
 """
 

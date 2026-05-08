@@ -82,6 +82,173 @@ datasources:
       - { name: sample_cnt, type: int }
       - { name: reject_rate, type: double }
 
+  - name: dwd_fraud_detection
+    type: duckdb
+    entity: apply
+    description: "反欺诈识别（Phase 4g）"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: fraud_score, type: "decimal(6,4)" }
+      - { name: fraud_type, type: string }
+      - { name: is_flagged, type: boolean }
+      - { name: detection_date, type: date }
+
+  - name: dim_fraud_type
+    type: duckdb
+    entity: apply
+    description: "反欺诈类型字典（Phase 4g）"
+    grain: fraud_type
+    fields:
+      - { name: fraud_type, type: string }
+      - { name: fraud_desc, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+
+  - name: dwd_reject_reason
+    type: duckdb
+    entity: apply
+    description: "拒绝原因明细（Phase 4g）"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: reason_code, type: string }
+      - { name: sub_reason, type: string }
+      - { name: reject_date, type: date }
+
+  - name: dim_reject_reason
+    type: duckdb
+    entity: apply
+    description: "拒绝原因码字典（Phase 4g）"
+    grain: reason_code
+    fields:
+      - { name: reason_code, type: string }
+      - { name: reason_desc, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+      - { name: effective_date, type: date }
+
+  - name: dim_credit_rule
+    type: duckdb
+    entity: apply
+    description: "授信规则字典（Phase 4g）"
+    grain: rule_id
+    fields:
+      - { name: rule_id, type: string }
+      - { name: rule_name, type: string }
+      - { name: rule_logic, type: string }
+      - { name: threshold, type: string }
+      - { name: applies_to_product, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+      - { name: owner, type: string }
+      - { name: version, type: string }
+      - { name: effective_date, type: date }
+
+  - name: dwd_customer_rating
+    type: duckdb
+    entity: apply
+    description: "客户评级事实表（Phase 4g）— 一行一次评级"
+    grain: cust_id_product
+    fields:
+      - { name: rating_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: product_type, type: string }
+      - { name: grade, type: string }
+      - { name: score, type: int }
+      - { name: model_name, type: string }
+      - { name: model_version, type: string }
+      - { name: rated_at, type: date }
+      - { name: effective_date, type: date }
+      - { name: expire_date, type: date }
+
+  - name: dim_rating_grade
+    type: duckdb
+    entity: apply
+    description: "客户评级字典（Phase 4g）— per product × grade 配置"
+    grain: product_grade
+    fields:
+      - { name: product_type, type: string }
+      - { name: grade, type: string }
+      - { name: score_min, type: int }
+      - { name: score_max, type: int }
+      - { name: limit_multiplier, type: "decimal(4,2)" }
+      - { name: apr_discount, type: "decimal(6,4)" }
+      - { name: description, type: string }
+
+  - name: dim_drawdown_rule
+    type: duckdb
+    entity: apply
+    description: "支用规则字典（Phase 4g）"
+    grain: rule_id
+    fields:
+      - { name: rule_id, type: string }
+      - { name: rule_name, type: string }
+      - { name: rule_logic, type: string }
+      - { name: threshold_default, type: "decimal(18,2)" }
+      - { name: applies_to_product, type: string }
+      - { name: category, type: string }
+      - { name: severity, type: string }
+      - { name: owner, type: string }
+      - { name: version, type: string }
+      - { name: effective_date, type: date }
+
+  - name: dim_feature_variable
+    type: duckdb
+    entity: apply
+    description: "变量字典（Phase 4g）"
+    grain: feature_name
+    fields:
+      - { name: feature_name, type: string }
+      - { name: feature_label, type: string }
+      - { name: data_source, type: string }
+      - { name: data_type, type: string }
+      - { name: unit, type: string }
+      - { name: owner, type: string }
+      - { name: certified, type: boolean }
+      - { name: description, type: string }
+      - { name: version, type: string }
+      - { name: effective_date, type: date }
+
+  - name: dim_model
+    type: duckdb
+    entity: apply
+    description: "模型注册（Phase 4g）"
+    grain: model_name_version
+    fields:
+      - { name: model_name, type: string }
+      - { name: model_version, type: string }
+      - { name: model_type, type: string }
+      - { name: deploy_date, type: date }
+      - { name: deprecate_date, type: date }
+      - { name: status, type: string }
+      - { name: owner, type: string }
+      - { name: description, type: string }
+
+  - name: dwm_application
+    type: duckdb
+    entity: apply
+    description: "申请宽表（Phase 4f）— 一行一笔申请，含 customer/score/strategy 维度"
+    grain: apply
+    fields:
+      - { name: apply_id, type: string }
+      - { name: cust_id, type: string }
+      - { name: apply_date, type: date }
+      - { name: apply_month, type: string }
+      - { name: apply_amount, type: "decimal(18,2)" }
+      - { name: apply_status, type: string }
+      - { name: strategy_decision, type: string }
+      - { name: latest_score, type: "decimal(8,4)" }
+      - { name: score_bin, type: string }
+      - { name: product_type, type: string }
+      - { name: channel, type: string }
+      - { name: age_bin, type: string }
+      - { name: gender, type: string }
+      - { name: region, type: string }
+      - { name: income_level, type: string }
+      - { name: credit_score_bin, type: string }
+      - { name: is_first_apply, type: boolean }
+
 dimensions:
   - name: model_name
     label: "模型名"
@@ -92,6 +259,16 @@ dimensions:
       - { value: model_v1, label: 模型 v1 }
       - { value: model_v2, label: 模型 v2 }
       - { value: model_v3, label: 模型 v3 }
+
+  - name: model_version
+    label: "模型版本"
+    synonyms: [模型版本, version]
+    source: { datasource: dwd_model_score, field: model_version }
+    type: categorical
+    values:
+      - { value: "1.0", label: "1.0" }
+      - { value: "2.0", label: "2.0 (主力)" }
+      - { value: "3.0", label: "3.0 (灰度)" }
 
   - name: score_bin
     label: "评分段"
@@ -147,6 +324,154 @@ dimensions:
     grains: [day, week, month, quarter, year]
     default_grain: month
 
+  - name: fraud_type
+    label: "欺诈类型"
+    synonyms: [欺诈类型, fraud type]
+    source: { datasource: dwd_fraud_detection, field: fraud_type }
+    type: categorical
+    values:
+      - { value: DEVICE_REUSE, label: 设备复用 }
+      - { value: IP_MISMATCH, label: IP异地 }
+      - { value: ID_FAKE, label: 身份伪造 }
+      - { value: ADDRESS_BLACKLIST, label: 地址黑名单 }
+      - { value: TRANSACTION_RISK, label: 交易风险 }
+      - { value: VELOCITY_ABNORMAL, label: 频次异常 }
+      - { value: OTHER, label: 其他 }
+
+  - name: is_flagged
+    label: "是否欺诈拦截"
+    synonyms: [拦截, flagged, 反欺诈拦截]
+    source: { datasource: dwd_fraud_detection, field: is_flagged }
+    type: categorical
+    values:
+      - { value: "true", label: 拦截 }
+      - { value: "false", label: 通过 }
+
+  - name: detection_date
+    label: "反欺诈检测日期"
+    synonyms: [检测日期, 反欺诈日期]
+    source: { datasource: dwd_fraud_detection, field: detection_date }
+    type: time
+    grains: [day, month, quarter]
+    default_grain: month
+
+  - name: reason_code
+    label: "拒绝原因"
+    synonyms: [拒绝原因, 拒绝码, reject reason]
+    source: { datasource: dwd_reject_reason, field: reason_code }
+    type: categorical
+    values:
+      - { value: RR_INCOME_LOW, label: 收入不足 }
+      - { value: RR_DTI_HIGH, label: 负债比过高 }
+      - { value: RR_AGE_OUT, label: 年龄不符 }
+      - { value: RR_SCORE_LOW, label: 信用分过低 }
+      - { value: RR_OVERDUE_HIST, label: 历史逾期 }
+      - { value: RR_FRAUD, label: 反欺诈拦截 }
+      - { value: RR_DEVICE_RISK, label: 设备风险 }
+      - { value: RR_BLACKLIST, label: 黑名单 }
+      - { value: RR_DUPLICATE, label: 重复申请 }
+      - { value: RR_DOC_FAIL, label: 材料审核失败 }
+      - { value: RR_TIMEOUT, label: 审批超时 }
+      - { value: RR_OTHER, label: 其他 }
+
+  - name: reject_date
+    label: "拒绝日期"
+    synonyms: [拒绝日期, 拒绝时间]
+    source: { datasource: dwd_reject_reason, field: reject_date }
+    type: time
+    grains: [day, week, month, quarter]
+    default_grain: month
+
+  - name: rule_id
+    label: "规则 ID"
+    synonyms: [规则ID, 规则编号, rule id]
+    source: { datasource: dim_credit_rule, field: rule_id }
+    type: categorical
+    values:
+      - { value: CR_AGE_RANGE, label: 年龄范围 }
+      - { value: CR_REGION_ALLOW, label: 地区准入 }
+      - { value: CR_INCOME_FLOOR, label: 收入下限 }
+      - { value: CR_SCORE_THRESHOLD, label: 信用分门槛 }
+      - { value: CR_OVERDUE_HIST, label: 历史逾期记录 }
+      - { value: CR_DTI_LIMIT, label: 负债收入比 }
+      - { value: CR_RATING_FILTER, label: 客户评级筛选 }
+      - { value: CR_QUERY_LIMIT, label: 近期征信查询 }
+      - { value: CR_LIMIT_FLOOR, label: 最低授信额度 }
+      - { value: CR_LIMIT_CEILING, label: 最高授信额度 }
+      - { value: CR_PRODUCT_TENOR, label: 产品期限 }
+      - { value: CR_FRAUD_BLOCK, label: 反欺诈拦截 }
+
+  - name: rule_category
+    label: "规则类别"
+    synonyms: [规则类别, 规则分组]
+    source: { datasource: dim_credit_rule, field: category }
+    type: categorical
+    values:
+      - { value: 客户准入, label: 客户准入 }
+      - { value: 信用风控, label: 信用风控 }
+      - { value: 额度规则, label: 额度规则 }
+
+  - name: rating_grade
+    label: "客户评级"
+    synonyms: [客户评级, 评级, ABCD评级, grade]
+    source: { datasource: dwd_customer_rating, field: grade }
+    type: categorical
+    values:
+      - { value: A, label: "A 优质" }
+      - { value: B, label: "B 标准" }
+      - { value: C, label: "C 次级" }
+      - { value: D, label: "D 高风险" }
+
+  - name: rated_at
+    label: "评级日期"
+    synonyms: [评级日期, 客户评级日期]
+    source: { datasource: dwd_customer_rating, field: rated_at }
+    type: time
+    grains: [day, month, quarter]
+    default_grain: month
+
+  - name: data_source
+    label: "变量数据源"
+    synonyms: [数据源, 变量来源]
+    source: { datasource: dim_feature_variable, field: data_source }
+    type: categorical
+    values:
+      - { value: 申请表, label: 申请表 }
+      - { value: 外部征信, label: 外部征信 }
+      - { value: 行内行为, label: 行内行为 }
+      - { value: 派生计算, label: 派生计算 }
+
+  - name: data_type
+    label: "变量类型"
+    synonyms: [变量类型]
+    source: { datasource: dim_feature_variable, field: data_type }
+    type: categorical
+    values:
+      - { value: 数值, label: 数值 }
+      - { value: 分类, label: 分类 }
+      - { value: 时间, label: 时间 }
+
+  - name: model_type
+    label: "模型类型"
+    synonyms: [模型类型]
+    source: { datasource: dim_model, field: model_type }
+    type: categorical
+    values:
+      - { value: credit_score, label: 信用评分 }
+      - { value: fraud_detection, label: 反欺诈 }
+      - { value: rating, label: 评级 }
+      - { value: approval, label: 审批 }
+
+  - name: model_status
+    label: "模型状态"
+    synonyms: [模型状态]
+    source: { datasource: dim_model, field: status }
+    type: categorical
+    values:
+      - { value: ACTIVE, label: 在线 }
+      - { value: DEPRECATED, label: 下线 }
+      - { value: STAGING, label: 灰度 }
+
 metrics:
   - name: reject_rate
     label: "审批拒绝率"
@@ -190,26 +515,26 @@ metrics:
 
   - name: strategy_hit_rate
     label: "策略命中率"
-    description: "命中具体规则的决策数 / 该策略总决策数"
-    synonyms: [策略命中率, 规则命中率]
+    description: "命中具体策略的决策数 / 申请总数"
+    synonyms: [策略命中率, 规则命中率, 策略覆盖率]
     type: ratio
     numerator:
-      sql: "SUM(CASE WHEN rule_hit IS NOT NULL THEN 1 ELSE 0 END)"
-      datasource: dwd_strategy_decision
+      sql: "SUM(CASE WHEN strategy_decision IS NOT NULL THEN 1 ELSE 0 END)"
+      datasource: dwm_application
     denominator:
       sql: "COUNT(*)"
-      datasource: dwd_strategy_decision
+      datasource: dwm_application
     format: percent
     precision: 4
-    valid_dimensions: [strategy_name, decision, decision_date]
+    valid_dimensions: [product_type, channel, region, score_bin, income_level, age_bin, apply_month]
     valid_grains: [day, month, quarter]
     default_grain: month
     owner: risk_modeling@bank.com
-    certified: false
-    version: "1.0"
+    certified: true
+    version: "2.0"
     business_rules:
-      - "rule_hit IS NULL 表示走默认决策"
-      - "通常按 strategy_name 拆分单独看；总命中率混合多策略意义不大"
+      - "strategy_decision IS NULL 表示走默认决策（未走策略路径）"
+      - "Phase 4f：从 dwd_strategy_decision (rule_hit) 升级为 dwm_application (strategy_decision) A 路径"
 
   - name: model_ks
     label: "模型 KS"
@@ -266,6 +591,206 @@ metrics:
     business_rules:
       - "AUC <0.7 弱 / 0.7-0.85 中 / >0.85 强"
 
+  - name: fraud_detection_count
+    label: "反欺诈识别量"
+    description: "反欺诈识别申请总数"
+    synonyms: [反欺诈识别量, 反欺诈识别数, 反欺诈数量]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_fraud_detection
+    format: number
+    precision: 0
+    valid_dimensions: [fraud_type, is_flagged, detection_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fraud_block_rate
+    label: "反欺诈拦截率"
+    description: "反欺诈拦截笔数 / 反欺诈识别总数"
+    synonyms: [反欺诈拦截率, 拦截率, 欺诈拦截率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN is_flagged THEN 1 ELSE 0 END)"
+      datasource: dwd_fraud_detection
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwd_fraud_detection
+    format: percent
+    precision: 4
+    valid_dimensions: [fraud_type, detection_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: fraud_score_avg
+    label: "平均欺诈分"
+    description: "反欺诈分均值（0-1，越高越可疑）"
+    synonyms: [平均欺诈分, 平均欺诈得分, 欺诈均分]
+    type: simple
+    sql: "AVG(fraud_score)"
+    datasource: dwd_fraud_detection
+    format: number
+    precision: 4
+    valid_dimensions: [fraud_type, is_flagged, detection_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: reject_reason_count
+    label: "拒绝原因量"
+    description: "按拒绝原因看拒绝量"
+    synonyms: [拒绝原因量, 拒绝量, 各原因拒绝量]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_reject_reason
+    format: number
+    precision: 0
+    valid_dimensions: [reason_code, reject_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: credit_rule_hit_count
+    label: "授信规则命中量"
+    description: "指定规则 ID 的命中决策笔数；不指定则为有规则的决策数"
+    synonyms: [规则命中量, 规则命中笔数, 单规则命中量]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dwd_strategy_decision
+    format: number
+    precision: 0
+    valid_dimensions: [decision_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: credit_rule_coverage_rate
+    label: "规则覆盖率"
+    description: "走过规则评估的决策占比"
+    synonyms: [规则覆盖率, 规则评估率]
+    type: ratio
+    numerator:
+      sql: "SUM(CASE WHEN rule_hit IS NOT NULL AND rule_hit <> '' THEN 1 ELSE 0 END)"
+      datasource: dwd_strategy_decision
+    denominator:
+      sql: "COUNT(*)"
+      datasource: dwd_strategy_decision
+    format: percent
+    precision: 4
+    valid_dimensions: [decision_date]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: customer_rating_count
+    label: "评级客户数"
+    description: "当前生效评级下的客户数（按 grade × product 切片）"
+    synonyms: [评级客户数, 各评级客户数, 评级人数]
+    type: simple
+    sql: "COUNT(DISTINCT cust_id)"
+    datasource: dwd_customer_rating
+    format: number
+    precision: 0
+    default_filters:
+      - "expire_date IS NULL"
+    valid_dimensions: [rating_grade, product_type, rated_at]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: customer_rating_distribution
+    label: "客户评级占比"
+    description: "各评级在总评级客户中的比例"
+    synonyms: [评级占比, 客户评级分布, 评级分布]
+    type: ratio
+    numerator:
+      sql: "COUNT(*)"
+      datasource: dwd_customer_rating
+    denominator:
+      sql: "SUM(COUNT(*)) OVER ()"
+      datasource: dwd_customer_rating
+    format: percent
+    precision: 4
+    default_filters:
+      - "expire_date IS NULL"
+    valid_dimensions: [rating_grade, product_type]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: feature_count
+    label: "在线变量数"
+    description: "已认证的变量总数（certified=TRUE）"
+    synonyms: [变量数, 在线变量数, 变量总数]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dim_feature_variable
+    format: number
+    precision: 0
+    default_filters:
+      - "certified = TRUE"
+    valid_dimensions: [data_source, data_type]
+    valid_grains: []
+    default_grain: ""
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: model_active_count
+    label: "在线模型数"
+    description: "状态为 ACTIVE 的模型版本数"
+    synonyms: [在线模型数, 在线模型数量, 活跃模型]
+    type: simple
+    sql: "COUNT(*)"
+    datasource: dim_model
+    format: number
+    precision: 0
+    default_filters:
+      - "status = 'ACTIVE'"
+    valid_dimensions: [model_type, model_status]
+    valid_grains: []
+    default_grain: ""
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
+  - name: model_decision_share
+    label: "模型决策占比"
+    description: "各模型版本的评分占总评分笔数比例（用于灰度流量监控）"
+    synonyms: [模型决策占比, 流量占比, 模型分流]
+    type: ratio
+    numerator:
+      sql: "COUNT(*)"
+      datasource: dwd_model_score
+    denominator:
+      sql: "SUM(COUNT(*)) OVER ()"
+      datasource: dwd_model_score
+    format: percent
+    precision: 4
+    valid_dimensions: [model_name, model_version]
+    valid_grains: [day, month, quarter]
+    default_grain: month
+    owner: risk_modeling@bank.com
+    certified: true
+    version: "1.0"
+
 joins:
   - name: apply_to_score
     from: { datasource: dwd_loan_apply, field: apply_id }
@@ -291,3 +816,6 @@ business_rules:
 metric_groups:
   approval_overview: [apply_count, approval_rate, reject_rate]
   model_overview: [model_ks, model_psi, model_auc]
+  fraud_overview: [fraud_detection_count, fraud_block_rate, fraud_score_avg]
+  decision_overview: [approval_rate, reject_rate, fraud_block_rate]
+  rating_overview: [customer_rating_count, customer_rating_distribution]

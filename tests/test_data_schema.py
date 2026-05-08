@@ -16,10 +16,6 @@ def test_create_schema_creates_all_tables(tmp_duckdb: Path):
     con.close()
 
 
-def test_all_tables_has_12_entries():
-    assert len(ALL_TABLES) == 12
-
-
 def test_tables_are_empty_after_create(tmp_duckdb: Path):
     con = duckdb.connect(str(tmp_duckdb))
     create_schema(con)

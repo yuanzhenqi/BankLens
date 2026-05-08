@@ -9,10 +9,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import AsyncIterator, Literal, Optional
 
+from pydantic import BaseModel
+
 from xs_abi.semantic.loader import load_directory
 
 
 # ============== Data contracts (Phase 2 兼容，前端 import 这些) ==============
+
+
+class Favorite(BaseModel):
+    """收藏的查询元数据."""
+    fav_id: str
+    label: str            # 用户起的名字
+    nl_query: str         # 原始 NL 输入
+    parsed_intent: dict   # ParsedIntent.model_dump()（snapshot）
+    chart_type: str       # 收藏时的图表类型
+    metric_name: str      # 主 metric 名
+    created_at: str       # ISO datetime
+
 
 @dataclass
 class AgentStep:
@@ -35,6 +49,13 @@ class QueryResult:
     duration_ms: int
     # Phase 4e: 多 metric 并行结果（None 或 单 metric 不走 bundle 视图）
     kpi_bundle: Optional[list[dict]] = None
+    # Phase 4i T1: ParsedIntent.model_dump() snapshot（供 quick_action_bar 恢复 intent）
+    parsed_intent: Optional[dict] = None
+    # Phase 4k T2: 列中文 label 映射 + 主 metric 中文 label（表头 / 图表标题汉化）
+    column_labels: Optional[dict] = None   # {column_name: 中文 label}
+    metric_label: Optional[str] = None     # 主 metric 的中文 label（卡片/chart 标题用）
+    # Phase 4n R1: 用户原始问句 — feed 历史卡显示原文（不再"历史 #N"占位）
+    query: str = ""
 
 
 @dataclass

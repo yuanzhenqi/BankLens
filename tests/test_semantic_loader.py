@@ -84,6 +84,22 @@ def test_load_real_asset_quality():
         "model_ks", "model_psi", "model_auc",
         "collection_case_count",
         "vintage_d1plus_rate", "vintage_d7plus_rate", "vintage_d30plus_rate",
+        "disbursement_customer_count", "first_disbursement_customer_count",
+        "fpd_d1_count", "fpd_d7_count", "fpd_d30_count",
+        "fpd_d1_rate", "fpd_d7_rate", "fpd_d30_rate",
+        "current_overdue_count", "overdue_balance",
+        "credit_grant_amount", "credit_grant_count", "credit_utilization",
+        # Phase 4g M1a: 反欺诈
+        "fraud_detection_count", "fraud_block_rate", "fraud_score_avg",
+        # Phase 4g M1b: 拒绝原因
+        "reject_reason_count",
+        # Phase 4g M2c: 授信链路 closure
+        "credit_rule_hit_count", "credit_rule_coverage_rate",
+        "customer_rating_count", "customer_rating_distribution",
+        # Phase 4g M3: 元数据字典 metrics
+        "feature_count", "model_active_count",
+        # Phase 4g M4: 多模型决策占比
+        "model_decision_share",
     }
     m3 = layer.get_metric("overdue_rate_m3")
     assert "不良率" in [a.term for a in m3.ambiguity_flags]
@@ -92,9 +108,9 @@ def test_load_real_asset_quality():
     for d in layer.domains:
         for m in d.metrics:
             assert m.owner and isinstance(m.certified, bool) and m.version, f"{m.name} 缺治理字段"
-    # 关键 default_filter 固化
-    assert layer.get_metric("new_loan_amount").default_filters == ["stat_date = disbursement_date"]
+    # Phase 4f M3: new_loan_amount migrated to dwm_disbursement — no default_filters needed
+    assert layer.get_metric("new_loan_amount").default_filters == []
     # region 维度声明存在（lint 前置检查）
     assert layer.get_dimension("region") is not None
-    # apply_date 在 approval_rate 的 valid_dimensions 里
-    assert "apply_date" in layer.get_metric("approval_rate").valid_dimensions
+    # Phase 4f M3: approval_rate 迁移到 dwm_application，时间维度用 apply_month
+    assert "apply_month" in layer.get_metric("approval_rate").valid_dimensions

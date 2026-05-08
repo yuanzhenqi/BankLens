@@ -1,0 +1,135 @@
+- name: dwm_disbursement
+  source: dwm_disbursement.sql
+  base_tables: [dws_loan_daily_snapshot, dim_customer, dim_product]
+  fields:
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: disbursement_date, type: date }
+    - { name: disbursement_amount, type: decimal }
+    - { name: disbursement_month, type: string }
+    - { name: disbursement_quarter, type: string }
+    - { name: loan_status, type: string }
+    - { name: term_months, type: int }
+    - { name: interest_rate, type: decimal }
+    - { name: product_type, type: string }
+    - { name: product_name, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+    - { name: credit_score_bin, type: string }
+    - { name: is_first_loan, type: boolean }
+
+- name: dwm_application
+  source: dwm_application.sql
+  base_tables: [dwd_loan_apply, dwd_model_score, dwd_strategy_decision, dim_customer, dwd_fraud_detection, dwd_reject_reason, dim_reject_reason, dwd_customer_rating]
+  fields:
+    - { name: apply_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: apply_date, type: date }
+    - { name: apply_month, type: string }
+    - { name: apply_amount, type: decimal }
+    - { name: apply_status, type: string }
+    - { name: strategy_decision, type: string }
+    - { name: latest_score, type: decimal }
+    - { name: score_bin, type: string }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+    - { name: credit_score_bin, type: string }
+    - { name: is_first_apply, type: boolean }
+    - { name: fraud_score, type: decimal }
+    - { name: is_fraud_flagged, type: boolean }
+    - { name: fraud_type, type: string }
+    - { name: reject_reason_code, type: string }
+    - { name: reject_reason_category, type: string }
+    - { name: rating_grade, type: string }
+
+- name: dwm_repayment
+  source: dwm_repayment.sql
+  base_tables: [dwd_repayment_record, dwm_disbursement]
+  fields:
+    - { name: repay_id, type: string }
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: repay_date, type: date }
+    - { name: repay_amount, type: decimal }
+    - { name: repay_month, type: string }
+    - { name: disbursement_date, type: date }
+    - { name: disbursement_amount, type: decimal }
+    - { name: days_since_disbursement, type: int }
+    - { name: mob, type: int }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+
+- name: dwm_fpd
+  source: dwm_fpd.sql
+  base_tables: [dws_loan_daily_snapshot, dwm_disbursement]
+  fields:
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: disbursement_date, type: date }
+    - { name: disbursement_month, type: string }
+    - { name: first_fpd1_date, type: date }
+    - { name: first_fpd7_date, type: date }
+    - { name: first_fpd30_date, type: date }
+    - { name: mob_at_fpd1, type: int }
+    - { name: mob_at_fpd7, type: int }
+    - { name: mob_at_fpd30, type: int }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+    - { name: credit_score_bin, type: string }
+
+- name: dwm_current_overdue
+  source: dwm_current_overdue.sql
+  base_tables: [dws_loan_daily_snapshot, dwm_disbursement]
+  fields:
+    - { name: loan_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: snapshot_date, type: date }
+    - { name: is_currently_overdue, type: boolean }
+    - { name: overdue_days, type: int }
+    - { name: overdue_balance, type: decimal }
+    - { name: principal_balance, type: decimal }
+    - { name: overdue_stage_basic, type: string }
+    - { name: overdue_stage_fine, type: string }
+    - { name: product_type, type: string }
+    - { name: channel, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+
+- name: dwm_credit_line
+  source: dwm_credit_line.sql
+  base_tables: [dwd_credit_grant, dim_customer, dwd_customer_rating]
+  fields:
+    - { name: grant_id, type: string }
+    - { name: cust_id, type: string }
+    - { name: product_type, type: string }
+    - { name: credit_limit, type: decimal }
+    - { name: used_amount, type: decimal }
+    - { name: available_amount, type: decimal }
+    - { name: utilization_rate, type: decimal }
+    - { name: grant_date, type: date }
+    - { name: expire_date, type: date }
+    - { name: status, type: string }
+    - { name: grant_month, type: string }
+    - { name: age_bin, type: string }
+    - { name: gender, type: string }
+    - { name: region, type: string }
+    - { name: income_level, type: string }
+    - { name: credit_score_bin, type: string }
+    - { name: rating_grade, type: string }

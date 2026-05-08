@@ -35,7 +35,7 @@ def _table_content_hash(con: duckdb.DuckDBPyConnection, table: str) -> str:
 
 
 def test_build_deterministic_across_all_tables(tmp_path: Path):
-    """同 seed + 同 config 必须产出完全相同的所有 12 张表内容."""
+    """同 seed + 同 config 必须产出完全相同的所有 13 张表内容."""
     cfg_path = Path("semantic/config/seed.yml")
     out1 = tmp_path / "a.duckdb"
     out2 = tmp_path / "b.duckdb"
@@ -82,10 +82,10 @@ def test_cli_data_build_command(tmp_path: Path):
     ])
     assert result.exit_code == 0, result.output
     assert out.exists()
-    # 确认产出的 DuckDB 有 12 张表
+    # 确认产出的 DuckDB 有 23 张表 + 6 dwm views = 29 objects
     con = duckdb.connect(str(out), read_only=True)
     rows = con.execute(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='main'"
     ).fetchone()[0]
     con.close()
-    assert rows == 12
+    assert rows == 29

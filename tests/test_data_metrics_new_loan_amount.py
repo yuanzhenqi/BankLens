@@ -1,4 +1,4 @@
-"""new_loan_amount metric composer."""
+"""new_loan_amount metric composer — Phase 4f 迁移后使用 dwm_disbursement."""
 from __future__ import annotations
 
 import duckdb
@@ -6,12 +6,15 @@ import pytest
 from pathlib import Path
 
 from xs_abi.agents.state import ParsedIntent
+from xs_abi.data.build import build
 from xs_abi.data.metrics.new_loan_amount import compose
 
 
 @pytest.fixture(scope="module")
-def db_path() -> Path:
-    return Path("duckdb/xs_abi.duckdb")
+def db_path(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("new_loan_amount") / "t.duckdb"
+    build(Path("semantic/config/seed.yml"), out, seed=42)
+    return out
 
 
 def test_scalar_for_one_month(db_path):
@@ -20,8 +23,8 @@ def test_scalar_for_one_month(db_path):
         time_range={"start": "2026-03-01", "end": "2026-03-31"},
     )
     sql = compose(intent)
-    assert "SUM(loan_amount)" in sql
-    assert "stat_date = disbursement_date" in sql
+    assert "SUM(disbursement_amount)" in sql
+    assert "dwm_disbursement" in sql
     with duckdb.connect(str(db_path), read_only=True) as con:
         rows = con.execute(sql).fetchall()
     assert len(rows) == 1

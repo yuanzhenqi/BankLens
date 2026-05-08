@@ -76,6 +76,29 @@ class ProductConfig(_Base):
     rate_range: str
 
 
+class CreditGrantConfig(_Base):
+    grant_probabilities: dict[str, float]
+    score_multiplier: list[float] = Field(min_length=5, max_length=5)
+    status_distribution: dict[str, float]
+    base_limits: dict[str, dict[str, float]]
+    expire_days: int = 730
+
+    @model_validator(mode="after")
+    def _check(self) -> "CreditGrantConfig":
+        expected_statuses = {"ACTIVE", "EXPIRED", "FROZEN"}
+        if set(self.status_distribution) != expected_statuses:
+            raise ValueError(
+                f"status_distribution keys 必须为 {expected_statuses}，"
+                f"实际为 {set(self.status_distribution)}"
+            )
+        if abs(sum(self.status_distribution.values()) - 1.0) > 1e-6:
+            raise ValueError("status_distribution 必须和为 1.0")
+        for p, v in self.grant_probabilities.items():
+            if not 0 <= v <= 1:
+                raise ValueError(f"grant_probabilities[{p}]={v} 超界")
+        return self
+
+
 class SeedConfig(_Base):
     seed: int
     date_start: date
@@ -91,11 +114,21 @@ class SeedConfig(_Base):
     customer: CustomerConfig
     products: list[ProductConfig]
     regions: dict[str, list[str]]
+    credit_grant: CreditGrantConfig
 
     @model_validator(mode="after")
     def _check_date_range(self) -> "SeedConfig":
         if self.date_end <= self.date_start:
             raise ValueError("date_end 必须晚于 date_start")
+        return self
+
+    @model_validator(mode="after")
+    def _check_credit_grant_levels(self) -> "SeedConfig":
+        unknown = set(self.credit_grant.base_limits) - set(self.customer.income_levels)
+        if unknown:
+            raise ValueError(
+                f"credit_grant.base_limits 包含未知 income_level: {unknown}"
+            )
         return self
 
 

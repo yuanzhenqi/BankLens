@@ -12,6 +12,7 @@ venv/
 duckdb/*.duckdb
 duckdb/*.wal
 data/ground_truth/manifest.yml
+data/settings.json
 .env
 
 # macOS

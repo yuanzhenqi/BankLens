@@ -1,0 +1,32 @@
+/* XS emerald grid 自定义样式 (Phase 4n S5).
+   注意：不能用 .ag-theme-* 前缀，否则 AG-Grid v34 会判定为 legacy theme 与新 theming
+   API 冲突（error #239）导致 rows 不渲染。改用 .xs-emerald-grid 普通 class。
+   CSS 变量仍被 AG-Grid v34 quartz 主题尊重（fallback 通道）。
+*/
+.xs-emerald-grid {
+  --ag-font-family: -apple-system, "PingFang SC", sans-serif;
+  --ag-font-size: 13px;
+  --ag-row-height: 36px;
+  --ag-header-height: 40px;
+  --ag-header-background-color: #f4faf6;
+  --ag-header-foreground-color: #15302a;
+  --ag-row-hover-color: #eef7f1;
+  --ag-selected-row-background-color: #d2eedb;
+  --ag-border-color: rgba(20,60,40,0.10);
+  --ag-data-color: #15302a;
+}
+
+.xs-emerald-grid .ag-row-zebra { background: #fafefb; }
+
+.xs-emerald-grid .tabular-nums {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.xs-emerald-grid .ag-cell-max-value {
+  font-weight: 700;
+  color: #2d8a5f;
+}
+.xs-emerald-grid .ag-cell-min-value { color: #6c757d; }
+
+.xs-emerald-grid .ag-header-cell-label { font-weight: 700; }
