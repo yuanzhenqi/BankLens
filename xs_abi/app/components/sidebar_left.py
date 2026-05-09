@@ -10,51 +10,37 @@ from xs_abi.app.theme import COLORS, density
 
 
 def sidebar_left(state: AppState, on_submit: Callable[[str], None]) -> None:
-    """渲染左侧 240px 栏."""
-    with ui.column().classes("h-full p-3 gap-2 overflow-auto").style(
-        f"width: {density['sidebar_left']}px; "
-        f"background: {COLORS['bg_alt']}; "
-        f"border-right: 1px solid {COLORS['border']};"
-    ):
-        # 数据字典 + 设置入口
-        with ui.row().classes("items-center gap-3 mb-2"):
-            ui.link("📚 数据字典", "/dictionary").style(
-                f"font-size: 11px; font-weight: 600; color: {COLORS['primary']}; "
-                f"text-decoration: none;"
+    """渲染左侧栏内容（外层 drawer 容器由 main.py 提供）.
+
+    Phase 4n M2: 移除外层 ui.column 包裹，drawer 已经是滚动容器。
+    """
+    # 数据字典 + 设置入口
+    with ui.row().classes("items-center gap-3 mb-2"):
+        ui.link("📚 数据字典", "/dictionary").style(
+            f"font-size: 11px; font-weight: 600; color: {COLORS['primary']}; "
+            f"text-decoration: none;"
+        )
+        ui.link("⚙️ 设置", "/settings").style(
+            f"font-size: 11px; font-weight: 600; color: {COLORS['primary']}; "
+            f"text-decoration: none;"
+        )
+
+    _render_a_path_metrics_tree(state, on_submit)
+    _render_favorites_section(state, on_submit)
+
+    if state.history:
+        ui.label("💬 最近问过").style(
+            f"font-size: 11px; font-weight: 600; "
+            f"color: {COLORS['text_dim']}; "
+            f"text-transform: uppercase; margin-top: 12px; margin-bottom: 4px;"
+        )
+        for h in reversed(state.history):
+            ui.button(h, on_click=lambda q=h: on_submit(q)).props(
+                "flat dense align=left"
+            ).classes("w-full").style(
+                f"font-size: 11px; color: {COLORS['text_dim']}; "
+                f"justify-content: flex-start;"
             )
-            ui.link("⚙️ 设置", "/settings").style(
-                f"font-size: 11px; font-weight: 600; color: {COLORS['primary']}; "
-                f"text-decoration: none;"
-            )
-
-        # A 路径治理指标树
-        _render_a_path_metrics_tree(state, on_submit)
-
-        # 收藏段
-        _render_favorites_section(state, on_submit)
-
-        # 对话历史
-        if state.history:
-            (
-                ui.label("💬 最近问过")
-                .style(
-                    f"font-size: 11px; font-weight: 600; "
-                    f"color: {COLORS['text_dim']}; "
-                    f"text-transform: uppercase; margin-top: 12px; margin-bottom: 4px;"
-                )
-            )
-            for h in reversed(state.history):
-                (
-                    ui.button(h, on_click=lambda q=h: on_submit(q))
-                    .props("flat dense align=left")
-                    .classes("w-full")
-                    .style(
-                        f"font-size: 11px; color: {COLORS['text_dim']}; "
-                        f"justify-content: flex-start;"
-                    )
-                )
-
-        # Phase 4n: 底部输入框移除（迁到顶部 sticky search bar，更醒目）
 
 
 def _render_favorites_section(state: AppState, on_submit: Callable[[str], None]) -> None:

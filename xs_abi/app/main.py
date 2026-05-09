@@ -1,4 +1,4 @@
-"""NiceGUI 主入口. 三栏布局 + 反应式状态绑定."""
+"""NiceGUI 主入口. 响应式三栏布局 — 桌面三栏 / 移动端 drawer 抽屉."""
 from __future__ import annotations
 
 import asyncio
@@ -28,7 +28,12 @@ from xs_abi.app.theme import COLORS
 
 
 def _add_global_styles() -> None:
-    """注入全局 CSS 变量 + 字体设置（Phase 4h emerald 主题）."""
+    """注入全局 CSS + viewport meta + AG-Grid emerald 主题."""
+    # M8: viewport meta — 防止 iOS Safari 弹键盘缩放 + 正确响应式宽度
+    ui.add_head_html(
+        '<meta name="viewport" content="width=device-width, initial-scale=1, '
+        'maximum-scale=1, user-scalable=no">'
+    )
     ui.add_head_html("""
 <style>
 :root {
@@ -39,9 +44,23 @@ def _add_global_styles() -> None:
 }
 body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* M7: 顶栏品牌区 — 移动端紧凑 */
+.xs-brand-text { font-size: 16px; font-weight: 700; }
+@media (max-width: 640px) {
+  .xs-brand-text { font-size: 14px; }
+}
+
+/* M3: chip 行 flex-wrap 在窄屏自动换行 */
+.xs-chip-row { flex-wrap: wrap; }
+
+/* M4: 移动端 result card 内边距收紧 */
+@media (max-width: 768px) {
+  .xs-result-card-pad { padding: 12px !important; }
+  .xs-kpi-grid { grid-template-columns: 1fr !important; }
+}
 </style>
 """)
-    # 加载 AG-Grid emerald 自定义主题 CSS
     static_dir = Path(__file__).parent / "static"
     css_file = static_dir / "aggrid_theme.css"
     if css_file.exists():
@@ -56,19 +75,17 @@ def _build_page() -> None:
     _add_global_styles()
     state = AppState()
     db_path = Path("duckdb/xs_abi.duckdb")
-
-    # Phase 4h M4: 注入 semantic layer（只读共享，无跨用户 mutable 状态）
     state.semantic_layer = _SEMANTIC_LAYER
 
     async def handle_submit(query: str) -> None:
-        state.reset_and_start(query)   # T4: 新会话 — 清空 feed
+        state.reset_and_start(query)
         _refresh()
         async for update in run_query(query, db_path=db_path):
             if update.kind == "agent_completed":
                 state.append_agent_step(update.payload)
                 _refresh()
             elif update.kind == "final_result":
-                state.finish_query(update.payload)   # finish_query 已改成 append
+                state.finish_query(update.payload)
                 _refresh()
             elif update.kind == "error":
                 state.fail_query(str(update.payload))
@@ -78,7 +95,6 @@ def _build_page() -> None:
     def on_submit(query: str) -> None:
         asyncio.create_task(handle_submit(query))
 
-    # Phase 4h M4: quick action 回调 — 用已知 intent 短路走 run_with_intent
     async def _run_quick_action(intent, label: str) -> None:
         from xs_abi.agents.orchestrator import run_with_intent
         from xs_abi.app.api import _get_llm_client
@@ -96,14 +112,8 @@ def _build_page() -> None:
                 _refresh()
             elif update.kind == "final_result":
                 r = update.payload
-                print(
-                    f"[quick_action] received result: metric={r.metric} chart={r.chart_type} "
-                    f"rows={len(r.rows)} kpi_bundle={'有' if r.kpi_bundle else '无'} "
-                    f"parsed_intent={r.parsed_intent}",
-                    flush=True,
-                )
                 state.replace_latest_result(r)
-                state.parsed_intent = intent  # 强制同步（防止旧 multi-metric intent 残留）
+                state.parsed_intent = intent
                 _refresh()
             elif update.kind == "error":
                 state.fail_query(str(update.payload))
@@ -112,13 +122,12 @@ def _build_page() -> None:
 
     state.on_quick_action = _run_quick_action
 
-    # Phase 4h M4: 长尾"继续问"回调 — 带 previous_intent 上下文重走 planner
     async def _trigger_with_context(new_query: str) -> None:
         from xs_abi.agents.orchestrator import run_graph
         from xs_abi.app.api import _get_llm_client, _get_vector_store
 
         prev_intent = state.parsed_intent
-        state.append_to_feed(new_query)   # T4: append 不 reset
+        state.append_to_feed(new_query)
         _refresh()
         llm = _get_llm_client()
         store = _get_vector_store()
@@ -130,7 +139,7 @@ def _build_page() -> None:
                 state.append_agent_step(update.payload)
                 _refresh()
             elif update.kind == "final_result":
-                state.finish_query(update.payload)   # T4: finish_query 已改成 append
+                state.finish_query(update.payload)
                 _refresh()
             elif update.kind == "error":
                 state.fail_query(str(update.payload))
@@ -139,33 +148,76 @@ def _build_page() -> None:
 
     state.trigger_query_with_context = _trigger_with_context
 
-    main_container = ui.row().classes("w-screen h-screen gap-0").style(
-        f"background: {COLORS['bg']}; overflow: hidden;"
+    # ============== M1: 顶栏 (header) — 桌面 + 移动端共用 ==============
+    with ui.header(elevated=True).classes("items-center px-3 py-2").style(
+        f"background: white; color: {COLORS['text']}; "
+        f"border-bottom: 1px solid {COLORS['border']};"
+        f"min-height: 56px;"
+    ):
+        # 左侧：☰ 汉堡（仅 < 1024px 显示）+ 品牌
+        ui.button(icon="menu", on_click=lambda: left_drawer.toggle()).props(
+            "flat round dense"
+        ).classes("lt-lg").style(f"color: {COLORS['text']};")
+        ui.label("🏦 BankLens").classes("xs-brand-text").style(
+            f"color: {COLORS['primary']};"
+        )
+
+        # 中间：search input — 占满剩余空间
+        ui.space()
+        from xs_abi.app.components.top_search_bar import top_search_bar_inline
+        top_search_bar_inline(on_submit)
+        ui.space()
+
+        # 右侧：🔍 trace 抽屉切换（仅 < 1024px 显示）
+        ui.button(icon="psychology", on_click=lambda: right_drawer.toggle()).props(
+            "flat round dense"
+        ).classes("lt-lg").style(f"color: {COLORS['text']};").tooltip("Agent 轨迹")
+
+    # ============== M1: 左抽屉 — 治理指标 + 收藏 + 历史 ==============
+    left_drawer = ui.left_drawer(value=None, bordered=True, fixed=True).classes(
+        "p-3 gap-2"
+    ).style(
+        f"width: 260px; background: {COLORS['bg_alt']};"
+    )
+
+    # ============== M1: 右抽屉 — Agent 轨迹 ==============
+    # value=None: 桌面 (>=1024px) 自动打开 / 移动端自动收起 + 🔍 按钮打开
+    right_drawer = ui.right_drawer(value=None, bordered=True, fixed=True).classes(
+        "p-3 gap-1"
+    ).style(
+        f"width: 320px; background: {COLORS['bg_alt']};"
+    )
+
+    # ============== 主内容容器 ==============
+    main_container = ui.column().classes("w-full gap-0").style(
+        f"background: {COLORS['bg']}; min-height: calc(100vh - 56px);"
     )
 
     def _refresh() -> None:
-        """重新渲染整个页面（Phase 2 简化做法）."""
+        """重新渲染所有动态部分（drawer 内容 + 主内容）."""
+        # 左抽屉
+        left_drawer.clear()
+        with left_drawer:
+            sidebar_left(state, on_submit)
+
+        # 右抽屉
+        right_drawer.clear()
+        with right_drawer:
+            sidebar_right(state)
+
+        # 主区
         main_container.clear()
         with main_container:
-            sidebar_left(state, on_submit)
-            with ui.column().classes("flex-1 h-full overflow-auto gap-0").style(
-                "min-width: 0;"  # critical for flex children to shrink
-            ):
-                # Phase 4n: 顶部 sticky search bar（替代左下角小框）
-                from xs_abi.app.components.top_search_bar import top_search_bar
-                top_search_bar(on_submit)
-
-                if state.is_loading:
-                    from xs_abi.app.components.loading_view import loading_view
-                    loading_view(state)
-                elif state.error_message:
-                    from xs_abi.app.components.failure_card import failure_card
-                    failure_card(state)
-                elif state.result is not None:
-                    result_view(state)
-                else:
-                    empty_state(on_submit)
-            sidebar_right(state)
+            if state.is_loading:
+                from xs_abi.app.components.loading_view import loading_view
+                loading_view(state)
+            elif state.error_message:
+                from xs_abi.app.components.failure_card import failure_card
+                failure_card(state)
+            elif state.result is not None:
+                result_view(state)
+            else:
+                empty_state(on_submit)
 
     _refresh()
 
@@ -177,21 +229,20 @@ def index() -> None:
 
 @ui.page("/dictionary")
 def dictionary_page() -> None:
+    _add_global_styles()
     from xs_abi.app.pages.dictionary import render_dictionary
     render_dictionary()
 
 
 @ui.page("/settings")
 def settings_page() -> None:
+    _add_global_styles()
     from xs_abi.app.pages.settings import render_settings
     render_settings()
 
 
 def _warmup() -> None:
-    """启动时预热 bge-m3 + chromadb 向量索引，避免首次 query 报 RustBindingsAPI / 1032 等一过性错误.
-
-    把昂贵的初始化（1.3GB 模型加载 + 索引重建）从 P50 计时里挪走.
-    """
+    """启动时预热 bge-m3 + chromadb 向量索引."""
     print("[warmup] loading bge-m3 + indexing semantic layer ...", flush=True)
     try:
         from xs_abi.app.api import _get_vector_store
@@ -205,6 +256,6 @@ def _warmup() -> None:
 def run(host: str = "127.0.0.1", port: int = 8080, reload: bool = False) -> None:
     app.on_startup(_warmup)
     ui.run(
-        host=host, port=port, title="XS_ABI 智能问数", reload=reload, show=False,
-        storage_secret="xs_abi_local_storage_v1",  # NiceGUI per-browser cookie storage
+        host=host, port=port, title="BankLens 智能问数", reload=reload, show=False,
+        storage_secret="xs_abi_local_storage_v1",
     )
