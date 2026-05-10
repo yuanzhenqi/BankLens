@@ -41,7 +41,7 @@ async def test_plan_previous_intent_none_prompt_no_context_block():
     ])
     await plan("审批通过率", llm=mock, previous_intent=None)
     user_prompt = mock.calls[0]["user"]
-    assert "上一次的查询意图" not in user_prompt
+    assert "上一次查询" not in user_prompt
 
 
 @pytest.mark.asyncio
@@ -53,5 +53,5 @@ async def test_plan_previous_intent_present_prompt_has_context_block():
     prev = ParsedIntent(metrics=["approval_rate"], granularity="month")
     await plan("再按渠道拆", llm=mock, previous_intent=prev)
     user_prompt = mock.calls[0]["user"]
-    assert "上一次的查询意图" in user_prompt
+    assert "上一次查询" in user_prompt
     assert "approval_rate" in user_prompt

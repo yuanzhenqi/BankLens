@@ -152,13 +152,32 @@ dimensions 字段规则（重要）:
 - "在线模型数" → metrics=[model_active_count], granularity=null（KPI 类）
 
 {% if previous_intent_json is defined and previous_intent_json and previous_intent_json != "null" %}
-## 上下文（上一次的查询意图）— 用于"长尾继续问"
+## 上下文（上一次查询）
 
 ```json
 {{ previous_intent_json }}
 ```
 
-如果用户消息含"再/也/这群/它们/看一下"等修饰词，按 previous_intent 做差量调整：保留 filters，仅替换 metric / dimensions / time_range。
-否则按全新 query 处理（previous_intent 仅供上下文）。
+**判断追问类型** — 严格按下面 3 类区分，不要发挥：
+
+### A. ADDITIVE 追加（关键词：再加 / 加上 / 也要看 / 顺便 / 另外 / 还要看 / 在这基础上）
+→ **保留 previous_intent 全部字段**，仅在 metrics 列表里**追加**新 metric
+- 例：previous metrics=[fpd_d1_rate], dimensions=[apply_month, product_type]
+  用户："再加上每月放款金额" → 输出 metrics=[fpd_d1_rate, new_loan_amount]，dimensions/filters/time_range 完全照搬
+- 例：previous metrics=[principal_balance], filters={product_type: CC}
+  用户："顺便看下放款金额" → metrics=[principal_balance, new_loan_amount]，filters 不变
+
+### B. REPLACE 替换（关键词：改成 / 换成 / 看下这群 / 这些客户 / 它们 / 他们）
+→ 保留 previous_intent.filters，**替换** metric / dimensions / time_range
+- 例：previous metrics=[fpd_d7_rate], filters={age_bin: "25-30"}
+  用户："看下这群客户的 vintage" → metrics=[vintage_curve_summary], filters={age_bin: "25-30"} 保留
+
+### C. FRESH 全新（无上述关键词）
+→ **完全忽略** previous_intent，按新查询从头解析
+- 例："消费贷 D7+ 首逾率" → metrics=[fpd_d7_rate]，与 previous 无关
+
+注意：
+- ADDITIVE 优先级 > REPLACE。两类标记同时出现时按 ADDITIVE
+- 不确定就当 FRESH（保守）
 {% endif %}
 用户问题: {{ user_query }}

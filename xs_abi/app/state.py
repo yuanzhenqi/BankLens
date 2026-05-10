@@ -23,12 +23,15 @@ class AppState:
     results: list[QueryResult] = field(default_factory=list)
 
     show_data_labels: bool = False        # Phase 4k T4: chart 数据标签 toggle 状态
+    facet_mode: bool = False              # Phase 4o S5: 按 dim 拆 small multiples
+    facet_dim: str = ""                   # 拆开的 dim 列名（默认 col[1]）
 
     # Phase 4h M4: Quick Action + multi-turn
     semantic_layer: Any = None           # SemanticLayer 实例（main.py 启动时注入）
     parsed_intent: Any = None            # 当前 ParsedIntent（用于 quick action 派生）
     on_quick_action: Any = None          # 异步回调 (intent, label) -> None
     trigger_query_with_context: Any = None  # 异步回调 (new_query: str) -> None（长尾兜底）
+    refresh: Any = None                  # 异步回调 () -> None（让 UI 主动重渲染）
 
     @property
     def result(self) -> Optional[QueryResult]:

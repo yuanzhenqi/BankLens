@@ -197,6 +197,8 @@ def _render_single_result_card(
         # 标准 tabs 路径
         if is_latest:
             _render_action_bar_above_result(state)
+            # Phase 4o S5: 多维数据加 "🔀 按 X 拆开" toggle chip
+            _maybe_render_facet_toggle(state, result)
 
         with ui.row().classes("w-full items-center gap-2 px-4 border-b").style(
             f"background: {COLORS['surface_2']};"
@@ -210,6 +212,18 @@ def _render_single_result_card(
                 from xs_abi.app.components.action_buttons import action_buttons
                 action_buttons(state)
 
+        # Phase 4o S5: facet_mode 时拆 small multiples 替换数据/图表
+        if is_latest and state.facet_mode and _is_facetable(result):
+            from xs_abi.app.components.multi_facet_view import multi_facet_view
+            with ui.tab_panels(tabs, value=tab_table).classes("w-full p-4 flex-1"):
+                with ui.tab_panel(tab_table):
+                    multi_facet_view(result, facet_dim_index=1)
+                with ui.tab_panel(tab_chart):
+                    multi_facet_view(result, facet_dim_index=1)
+                with ui.tab_panel(tab_sql):
+                    result_sql(result)
+            return
+
         with ui.tab_panels(tabs, value=tab_table).classes("w-full p-4 flex-1"):
             with ui.tab_panel(tab_table):
                 result_table(result)
@@ -217,6 +231,47 @@ def _render_single_result_card(
                 result_chart(result)
             with ui.tab_panel(tab_sql):
                 result_sql(result)
+
+
+def _is_facetable(result: Any) -> bool:
+    """3 列 [time, dim, metric] 且 dim 唯一值 ∈ [2, 12] 适合 facet."""
+    from xs_abi.app.components.result_table import is_pivotable
+    return is_pivotable(result.columns, result.rows)
+
+
+def _maybe_render_facet_toggle(state: AppState, result: Any) -> None:
+    """Phase 4o S5: 在控件区下方加 facet toggle chip（仅 facetable 时显示）."""
+    if not _is_facetable(result):
+        return
+    dim_col = result.columns[1]
+    column_labels = getattr(result, "column_labels", None) or {}
+    dim_label = column_labels.get(dim_col, dim_col)
+    chip_label = (
+        f"📊 合并显示" if state.facet_mode
+        else f"🔀 按 {dim_label} 拆开"
+    )
+
+    def _toggle() -> None:
+        state.facet_mode = not state.facet_mode
+        state.facet_dim = dim_col
+        if callable(getattr(state, "refresh", None)):
+            state.refresh()
+
+    with ui.row().classes("w-full items-center px-4 py-2").style(
+        f"background: {COLORS['surface_2']}; "
+        f"border-bottom: 1px solid {COLORS['border']};"
+    ):
+        ui.label("视图：").style(
+            f"font-size: 12px; color: {COLORS['text_dim']};"
+        )
+        ui.button(chip_label, on_click=_toggle).props(
+            "flat dense"
+        ).classes("rounded-full px-3 py-1").style(
+            f"font-size: 12px; "
+            f"border: 1px solid {COLORS['primary']}; "
+            f"color: {COLORS['primary']}; "
+            f"background: white;"
+        )
 
 
 def result_view(state: AppState) -> None:

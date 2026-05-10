@@ -135,44 +135,119 @@ def _format_cell_value(value: Any, col_type: str) -> Any:
     return value
 
 
-def result_table(result: Any) -> None:
-    """渲染 result.columns / result.rows — Phase 4n S5 二次修复.
+def is_pivotable(columns: list[str], rows: list[list]) -> bool:
+    """Phase 4o S3: 判断 [time/string, dim, metric] 3 列数据是否适合 pivot.
 
-    用 Quasar q-table（ui.table）替代 AG-Grid v34（NiceGUI 3.11 下 row 不渲染问题）.
-    格式化在 server side 做，前端只显示纯字符串，避开所有 JS callback 兼容性。
+    条件：
+    - 列数 = 3
+    - col[2] 是数值（metric）
+    - col[1] 唯一值 ∈ [2, 12]（避免列爆炸）
+    - rows ≥ 6（太少不值得 pivot）
     """
-    if not result.rows:
-        ui.label("（无数据）").style("color: #8a9a91; padding: 20px;")
-        return
+    if len(columns) != 3 or len(rows) < 6:
+        return False
+    sample = rows[0][2] if len(rows[0]) >= 3 else None
+    if sample is not None and not isinstance(sample, (int, float)):
+        return False
+    col1_uniques = {r[1] for r in rows if len(r) > 1}
+    return 2 <= len(col1_uniques) <= 12
 
-    column_labels = getattr(result, "column_labels", None) or {}
-    sample_row = result.rows[0]
+
+def pivot_3col(
+    columns: list[str], rows: list[list],
+) -> tuple[list[str], list[list]]:
+    """Phase 4o S3: [time, dim, metric] → time 行 × dim 列 矩阵.
+
+    返回 (pivoted_columns, pivoted_rows)。Sparse cell 填 None。
+    """
+    time_col, dim_col, _metric_col = columns
+    times = sorted({r[0] for r in rows})
+    dims = sorted({r[1] for r in rows})
+    pivoted_cols = [time_col] + [str(d) for d in dims]
+    pivoted_rows: list[list] = []
+    lookup: dict[tuple, Any] = {(r[0], r[1]): r[2] for r in rows}
+    for t in times:
+        pivoted_rows.append([t] + [lookup.get((t, d)) for d in dims])
+    return pivoted_cols, pivoted_rows
+
+
+def _build_table_props(
+    columns: list[str], rows: list[list],
+    column_labels: dict | None,
+    metric_col_type: str | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """共用：把 columns/rows 转成 q-table 需要的 columns/rows dict 列表."""
+    column_labels = column_labels or {}
+    sample_row = rows[0] if rows else []
     col_types: list[str] = []
-    columns: list[dict] = []
-    for i, c in enumerate(result.columns):
+    q_cols: list[dict] = []
+    for i, c in enumerate(columns):
         sample = sample_row[i] if i < len(sample_row) else None
         ct = _detect_col_type(c, sample)
+        # pivot 后第 0 列是 time，其余列是 dim 值（实际值是 metric 数值）—
+        # 用 metric_col_type 作为 hint 让所有 metric 列共用同一格式器
+        if metric_col_type and i > 0:
+            ct = metric_col_type
         col_types.append(ct)
-        columns.append({
+        q_cols.append({
             "name": c,
             "label": column_labels.get(c, c),
             "field": c,
             "sortable": True,
             "align": "right" if ct in ("rate", "amount", "count") else "left",
         })
-
-    rows: list[dict] = []
-    for r in result.rows:
+    q_rows: list[dict] = []
+    for r in rows:
         d = {}
-        for i, c in enumerate(result.columns):
+        for i, c in enumerate(columns):
             raw = r[i] if i < len(r) else None
             d[c] = _format_cell_value(raw, col_types[i])
-        rows.append(d)
+        q_rows.append(d)
+    return q_cols, q_rows
 
-    n = len(rows)
+
+def result_table(result: Any) -> None:
+    """渲染 result.columns / result.rows.
+
+    Phase 4o S3: 3 列数据自动 pivot 成二维矩阵（行=time，列=dim 值）。
+    """
+    if not result.rows:
+        ui.label("（无数据）").style("color: #8a9a91; padding: 20px;")
+        return
+
+    column_labels = getattr(result, "column_labels", None)
+    columns = result.columns
+    rows = result.rows
+
+    # Phase 4o S3: 试 pivot
+    if is_pivotable(columns, rows):
+        # metric 列类型（rate/amount/count）— pivot 后所有数值列共用此格式
+        metric_col_type = _detect_col_type(columns[2], rows[0][2])
+        pivoted_cols, pivoted_rows = pivot_3col(columns, rows)
+        # 给 dim 值列名加上 column_labels（保留原 metric label 作 hint）
+        q_cols, q_rows = _build_table_props(
+            pivoted_cols, pivoted_rows, column_labels,
+            metric_col_type=metric_col_type,
+        )
+        n = len(q_rows)
+        height_px = min(56 + n * 32 + 32, 520)
+        ui.table(
+            columns=q_cols, rows=q_rows, row_key=pivoted_cols[0],
+            pagination={"rowsPerPage": 0},
+        ).classes("w-full").style(
+            f"max-height: {height_px}px"
+        ).props("dense flat")
+        ui.label(
+            f"提示：已按 {columns[1]} 透视为 {len(pivoted_rows)}×{len(pivoted_cols)-1} 矩阵"
+        ).style("color: #8a9a91; font-size: 11px; margin-top: 4px")
+        return
+
+    # 默认平铺
+    q_cols, q_rows = _build_table_props(columns, rows, column_labels)
+    n = len(q_rows)
     height_px = min(56 + n * 32 + 32, 520)
     ui.table(
-        columns=columns, rows=rows, row_key=result.columns[0],
+        columns=q_cols, rows=q_rows, row_key=columns[0],
         pagination={"rowsPerPage": 0},
     ).classes("w-full").style(
         f"max-height: {height_px}px"

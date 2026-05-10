@@ -93,7 +93,12 @@ def _build_page() -> None:
                 break
 
     def on_submit(query: str) -> None:
-        asyncio.create_task(handle_submit(query))
+        """Phase 4o S1: 智能分流 — 检测追加/替换词 → 走 multi-turn 路径."""
+        from xs_abi.agents.followup_detector import is_followup_query
+        if state.result and state.parsed_intent and is_followup_query(query):
+            asyncio.create_task(_trigger_with_context(query))
+        else:
+            asyncio.create_task(handle_submit(query))
 
     async def _run_quick_action(intent, label: str) -> None:
         from xs_abi.agents.orchestrator import run_with_intent
@@ -219,6 +224,8 @@ def _build_page() -> None:
             else:
                 empty_state(on_submit)
 
+    # Phase 4o S5: 暴露给 state 让 toggle chip 能主动 rerender
+    state.refresh = _refresh
     _refresh()
 
 
