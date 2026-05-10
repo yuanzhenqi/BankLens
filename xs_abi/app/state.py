@@ -52,15 +52,6 @@ class AppState:
         """继续问 — 保留 feed，追加新一轮."""
         self.start_query(query)
 
-    def replace_latest_result(self, result: QueryResult) -> None:
-        """控件 refine — 替换最新 result，不增 feed 长度."""
-        if self.results:
-            self.results[-1] = result
-        else:
-            self.results.append(result)
-        self.is_loading = False
-        self.error_message = None
-
     def start_query(self, query: str) -> None:
         self.current_query = query
         self.agent_steps = []
@@ -77,12 +68,42 @@ class AppState:
         self.agent_steps.append(step)
 
     def finish_query(self, result: QueryResult) -> None:
-        """Phase 4j T4: append to feed（不再覆盖）."""
+        """Phase 4j T4: append to feed（不再覆盖）.
+
+        Phase 4o fix: 同步最新 parsed_intent 让多轮追问正确累积 metric。
+        之前 state.parsed_intent 只在 _run_quick_action / 首次 hydrate 时更新，
+        导致第 N 轮追问拿到第 1 轮的 intent 而不是第 N-1 轮的。
+        """
         self.results.append(result)
         self.is_loading = False
         if self.current_query and self.current_query not in self.history:
             self.history.append(self.current_query)
             self.history = self.history[-_HISTORY_MAX:]
+        self._sync_parsed_intent_from_result(result)
+
+    def replace_latest_result(self, result: QueryResult) -> None:
+        """控件 refine — 替换最新 result，不增 feed 长度."""
+        if self.results:
+            self.results[-1] = result
+        else:
+            self.results.append(result)
+        self.is_loading = False
+        self.error_message = None
+        self._sync_parsed_intent_from_result(result)
+
+    def _sync_parsed_intent_from_result(self, result: QueryResult) -> None:
+        """Phase 4o fix: 把 result.parsed_intent (dict snapshot) 反序列化回 ParsedIntent."""
+        raw = getattr(result, "parsed_intent", None)
+        if not raw:
+            return
+        try:
+            from xs_abi.agents.state import ParsedIntent
+            if isinstance(raw, dict):
+                self.parsed_intent = ParsedIntent(**raw)
+            else:
+                self.parsed_intent = raw
+        except Exception:  # noqa: BLE001
+            pass
 
     def fail_query(self, error: str) -> None:
         self.is_loading = False
